@@ -485,6 +485,7 @@ function DocumentsDoctorTab({ patientId }: { patientId: string }) {
       .catch((e) => setError(e instanceof Error ? e.message : 'Не удалось загрузить документы'))
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [patientId])
 
   async function showText(doc: DocumentItem) {
@@ -620,6 +621,7 @@ function OrdersSection({ patientId }: { patientId: string }) {
     api.fetchPatientOrders(patientId).then((d) => setOrders(d.items)).catch(() => setOrders([]))
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [patientId])
 
   async function create(e: FormEvent) {

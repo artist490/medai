@@ -89,15 +89,40 @@ function addMapImages(map: MapLibreMap) {
   map.addImage('pharmacy', makeIconImage('#2E7D4F'), { pixelRatio: 2 })
 }
 
+// Атмосфера глобуса тоже часть стиля: любой setStyle её сбрасывает
+// (космос вокруг шара становился чёрным) — возвращаем после каждой пересборки
+function applySky(map: MapLibreMap) {
+  try {
+    map.setSky({
+      'sky-color': '#F4F9F7',
+      'horizon-color': '#D8E9E4',
+      'fog-color': '#EDF4F1',
+      'sky-horizon-blend': 0.7,
+      'horizon-fog-blend': 0.6,
+      'fog-ground-blend': 0.4,
+    })
+  } catch { /* Sky API недоступна */ }
+}
+
 // Стиль «Клинический свет» — вся геометрия красится в палитру сайта.
 // Порядок слоёв снизу вверх: океан → сетка → суша → границы → город.
 function buildStyle(slug: string, threeD: boolean): StyleSpecification {
   const kind = ['coalesce', ['get', 'kind'], ['get', 'pmap:kind']]
+  // Наклонная камера «съедает» светлые тона: в 3D палитра глубже, чем в 2D —
+  // иначе кварталы выглядят выцветшими на белой земле
+  const tone = (flat: string, deep: string) => (threeD ? deep : flat)
   return {
     version: 8,
     glyphs: '/glyphs/{fontstack}/{range}.pbf',
     // Глобус вместо плоского полотна: при отдалении земля становится шаром
     projection: { type: 'globe' },
+    // «Солнце» для 3D-зданий: свет сбоку и сверху — фасады читаются,
+    // а не сливаются в серую массу (дефолтное освещение почти плоское)
+    light: {
+      anchor: 'viewport',
+      position: [1.3, 205, 58],
+      intensity: 0.5,
+    },
     sources: {
       protomaps: {
         type: 'vector',
@@ -171,20 +196,20 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'landuse-green', type: 'fill', source: 'protomaps', 'source-layer': 'landuse',
         filter: ['==', kind, 'green'],
-        paint: { 'fill-color': '#E3EFE9', 'fill-opacity': 0.9 },
+        paint: { 'fill-color': tone('#E6F0EA', '#E2EDE7'), 'fill-opacity': threeD ? 0.6 : 0.5 },
       },
 
       // Территории больниц и клиник — тил-подсветка
       {
         id: 'landuse-healthcare', type: 'fill', source: 'protomaps', 'source-layer': 'landuse',
         filter: ['==', kind, 'healthcare'],
-        paint: { 'fill-color': '#E7F2EF' },
+        paint: { 'fill-color': tone('#E7F2EF', '#E4EEE9') },
       },
 
       // Вода
       {
         id: 'water', type: 'fill', source: 'protomaps', 'source-layer': 'water',
-        paint: { 'fill-color': '#C9E4DF' },
+        paint: { 'fill-color': tone('#C9E4DF', '#A9D3CB') },
       },
 
       // Городская черта — тонкий пунктир
@@ -199,28 +224,28 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'roads-casing', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['in', kind, ['literal', ['major_road', 'highway']]],
-        paint: { 'line-color': '#F7FAF8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 6] },
+        paint: { 'line-color': tone('#F7FAF8', '#EFF4F2'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 6] },
       },
 
       {
         id: 'roads-minor', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['in', kind, ['literal', ['minor_road']]],
-        paint: { 'line-color': '#D8E2DF', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 3.4] },
+        paint: { 'line-color': tone('#D8E2DF', '#C9D7D2'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 3.4] },
       },
       {
         id: 'roads-major', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'major_road'],
-        paint: { 'line-color': '#C2D1CD', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 4.4] },
+        paint: { 'line-color': tone('#C2D1CD', '#AEC2BC'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 4.4] },
       },
       {
         id: 'roads-highway', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'highway'],
-        paint: { 'line-color': '#9FCFC5', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 5] },
+        paint: { 'line-color': tone('#9FCFC5', '#8FC4B7'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 5] },
       },
       {
         id: 'rail', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'rail'],
-        paint: { 'line-color': '#D7DFDC', 'line-width': 0.8 },
+        paint: { 'line-color': tone('#D7DFDC', '#CBD8D3'), 'line-width': 0.8 },
       },
 
       // Здания: 2D — плоские двухтональные кварталы, 3D — объёмные по высотам OSM
@@ -238,25 +263,37 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
         minzoom: 13,
         layout: { visibility: threeD ? 'visible' : 'none' },
         paint: {
+          // Палитра по высоте: светлые малоэтажки → фирменный тил на высотках.
+          // Вертикальный градиент (по умолчанию) даёт тень у земли — объём.
           'fill-extrusion-color': [
             'interpolate', ['linear'],
             ['coalesce', ['get', 'height'], ['match', ['get', 'kind_detail'], 'office', 15, 'apartments', 13, 9]],
-            8, '#CFE0DB', 25, '#A9CFC5', 60, '#8FC2B8',
+            4, '#C4D9D0',
+            12, '#A3C8BB',
+            30, '#77B4A5',
+            60, '#5C9F8D',
           ],
+          // Честные высоты OSM с лёгкой надбавкой (×1.6) — иначе малоэтажный
+          // город читается плоско; минимум 5 м, чтобы сараи не исчезали
           'fill-extrusion-height': [
-            '*', 3, [
-              'coalesce', ['get', 'height'],
-              ['match', ['get', 'kind_detail'],
-                'apartments', 13, 'residential', 9, 'commercial', 11,
-                'retail', 7, 'industrial', 6, 'office', 15, 'hotel', 16, 8],
+            'max', 5, [
+              '*', 1.8, [
+                'coalesce', ['get', 'height'],
+                ['match', ['get', 'kind_detail'],
+                  'apartments', 13, 'residential', 9, 'commercial', 11,
+                  'retail', 7, 'industrial', 6, 'office', 15, 'hotel', 16, 8],
+              ],
             ],
           ],
           'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 1,
+          'fill-extrusion-vertical-gradient': true,
         },
       },
       {
         id: 'roads-path', type: 'line', source: 'protomaps', 'source-layer': 'roads',
+        minzoom: 13,
+        layout: { visibility: threeD ? 'none' : 'visible' }, // пунктир тропинок в перспективе — шум
         filter: ['==', kind, 'path'],
         paint: { 'line-color': '#DFE7E4', 'line-width': 1, 'line-dasharray': [1.5, 1.5] },
       },
@@ -331,6 +368,7 @@ export default function BranchMap({ slug, lat, lon }: {
   const clinicRef = useRef<[number, number]>([lat, lon])
   const [threeD, setThreeD] = useState(false)
   const threeDRef = useRef(false)
+  const slugRef = useRef(slug)
   const dimBtnRef = useRef<HTMLButtonElement | null>(null)
 
   // Карта создаётся один раз на время жизни компонента
@@ -347,6 +385,9 @@ export default function BranchMap({ slug, lat, lon }: {
       minZoom: -1, // дальше шар переворачивается через полюс
       maxZoom: 15,
       scrollZoom: false, // не перехватывать скролл страницы
+      // Буфер кадра живёт после отрисовки: канвас можно снять в картинку
+      // (кнопки «сохранить вид» и проверка 3D), цена — незначительный GPU-оверхед
+      canvasContextAttributes: { preserveDrawingBuffer: true },
     })
     map.addControl(new NavigationControl({ showCompass: true }), 'top-left')
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left')
@@ -404,26 +445,8 @@ export default function BranchMap({ slug, lat, lon }: {
       .setLngLat([lon, lat])
       .addTo(map)
     mapRef.current = map
-    try {
-      // Атмосфера глобуса: светлая, чтобы шар жил в бумажной палитре сайта,
-      // а не выглядел скриншотом Google Earth
-      map.setSky({
-        'sky-color': '#F4F9F7',
-        'horizon-color': '#D8E9E4',
-        'fog-color': '#EDF4F1',
-        'sky-horizon-blend': 0.7,
-        'horizon-fog-blend': 0.6,
-        'fog-ground-blend': 0.4,
-      })
-    } catch { /* Sky API недоступна */ }
-    map.on('load', () => {
-      addMapImages(map)
-      // если 3D включили до загрузки стиля — применяем слои зданий здесь
-      if (threeDRef.current && map.getLayer('buildings-3d')) {
-        map.setLayoutProperty('buildings-flat', 'visibility', 'none')
-        map.setLayoutProperty('buildings-3d', 'visibility', 'visible')
-      }
-    })
+    // setSky до загрузки стиля отбрасывается — применяем строго после load
+    map.on('load', () => { addMapImages(map); applySky(map) })
 
     return () => {
       map.remove()
@@ -436,6 +459,7 @@ export default function BranchMap({ slug, lat, lon }: {
   // Режим 2D/3D: наклон камеры + прямое переключение слоёв зданий.
   // Раньше менялась только камера — над плоскими крышами «3D» выглядел
   // сломанным; объём появлялся лишь после смены филиала (пересборка стиля).
+  // В 3D камера чуть отъезжает (−0.35 зума): наклонные многоэтажки влезают в кадр.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -445,7 +469,14 @@ export default function BranchMap({ slug, lat, lon }: {
     }
     setVis('buildings-flat', !threeD)
     setVis('buildings-3d', threeD)
-    map.easeTo({ pitch: threeD ? 52 : 0, bearing: threeD ? -22 : 0, duration: 700 })
+    setVis('roads-path', !threeD) // пунктир тропинок в перспективе — шум
+    const zoom = map.getZoom() + (threeD ? -0.25 : 0.25)
+    map.easeTo({
+      pitch: threeD ? 48 : 0,
+      bearing: threeD ? -25 : 0,
+      zoom: Math.min(15, Math.max(13.5, zoom)),
+      duration: 700,
+    })
     if (dimBtnRef.current) dimBtnRef.current.textContent = threeD ? '2D' : '3D'
   }, [threeD])
 
@@ -454,11 +485,14 @@ export default function BranchMap({ slug, lat, lon }: {
     const map = mapRef.current
     if (!map) return
     clinicRef.current = [lat, lon]
-    map.setStyle(buildStyle(slug, threeD), { diff: false })
-    map.once('style.load', () => addMapImages(map))
-    map.jumpTo({ center: [lon, lat], zoom: 14, pitch: threeD ? 52 : 0, bearing: threeD ? -22 : 0 })
+    slugRef.current = slug
+    map.setStyle(buildStyle(slug, threeDRef.current), { diff: false })
+    map.once('style.load', () => { addMapImages(map); applySky(map) })
+    map.jumpTo({
+      center: [lon, lat], zoom: 14,
+      pitch: threeDRef.current ? 48 : 0, bearing: threeDRef.current ? -25 : 0,
+    })
     markerRef.current?.setLngLat([lon, lat])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, lat, lon])
 
   // Эргономичный формат ~16:10 (вместо растянутой полосы), одинаковый

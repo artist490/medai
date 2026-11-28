@@ -2,7 +2,6 @@
 // «одним взглядом». Идея подсмотрена у Сбер Здоровье, стиль — «Клинический свет».
 // Анамнез из опросника Минздрава (survey) подсвечивает системы даже без замеров:
 // диагнозы дают «Внимание», тревожные симптомы — «Тревога».
-import { Icon } from './Icon'
 import { SURVEY_SHORT, ALARM_KEYS } from './AnamnesisSurvey'
 import type { Measurement, Status } from '../types'
 import type { Finding } from '../types'

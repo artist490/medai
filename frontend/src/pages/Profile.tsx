@@ -40,8 +40,6 @@ function bmiStatus(bmi: number): { label: string; note: string; warn: boolean } 
   return { label: 'Ожирение', note: 'Рекомендуем обсудить план снижения веса с врачом.', warn: true }
 }
 
-const RING_C = 2 * Math.PI * 52
-
 // Секция «Безопасность» (Г3): смена пароля и email с подтверждением текущим
 // паролем. Сервер отзывает прочие сессии после смены пароля.
 function SecuritySection({ user, onEmailChanged }: {
