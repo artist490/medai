@@ -34,7 +34,7 @@ export default function AnamnesisForm({ card }: { card: MedCard }) {
   }
 
   return (
-    <form onSubmit={submit} className="bg-white rounded-xl p-6 glow-soft flex flex-col gap-4">
+    <form onSubmit={submit} className="doc-block flex flex-col gap-4">
       <CardCompleteness card={card} />
       <CardFormFields form={form} setField={setField} />
 

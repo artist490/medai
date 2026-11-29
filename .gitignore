@@ -55,3 +55,5 @@ pollinations-test.jpg
 # работать сразу после клонирования. Лицензия модели — в
 # backend/models/ocria-nano/LICENSE (см. OCR_SETUP.md).
 workshop-README.md
+
+uvicorn.*.log

@@ -19,13 +19,13 @@ export function Skeleton({ w, h = 12, r, className = '', style }: {
   )
 }
 
-// Заглушка в форме .panel (как секции страниц)
+// Заглушка в форме .doc-block (как секции страниц)
 export function SkeletonCard({ lines = 3, className = '' }: {
   lines?: number
   className?: string
 }) {
   return (
-    <div className={`panel flex flex-col gap-3.5 ${className}`} aria-hidden>
+    <div className={`doc-block flex flex-col gap-3.5 ${className}`} aria-hidden>
       <Skeleton w="42%" h={10} />
       <Skeleton w="62%" h={20} r={4} />
       {Array.from({ length: lines }, (_, i) => (
@@ -41,7 +41,7 @@ export function SkeletonRows({ rows = 5, className = '' }: {
   className?: string
 }) {
   return (
-    <div className={`panel ${className}`} aria-hidden>
+    <div className={`doc-block ${className}`} aria-hidden>
       <div className="flex flex-col gap-5">
         <div className="flex gap-6">
           <Skeleton w={90} h={11} />

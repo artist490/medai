@@ -61,11 +61,11 @@ export default function OcrText({ text, raw }: { text: string; raw?: string | nu
       </div>
 
       {showRaw && raw ? (
-        <pre className="mt-2 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#f6faf8] p-4 text-xs leading-5 text-ink-soft">
+        <pre className="mt-2 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#011d1c] p-4 text-xs leading-5 text-ink-soft">
           {raw}
         </pre>
       ) : (
-        <div className="mt-2 max-h-[480px] overflow-auto rounded-lg border border-[#eef4f3] bg-[#f6faf8] p-4">
+        <div className="mt-2 max-h-[480px] overflow-auto rounded-lg border border-[#0c4a45] bg-[#011d1c] p-4">
           {blocks.length === 0 ? (
             <p className="text-sm text-ink-soft">Текст не распознан.</p>
           ) : (
@@ -75,13 +75,13 @@ export default function OcrText({ text, raw }: { text: string; raw?: string | nu
                   <table className="w-full border-collapse text-sm">
                     <tbody>
                       {block.rows.map((row, rowIndex) => (
-                        <tr key={rowIndex} className={rowIndex === 0 ? 'border-b border-[#dbe7e3]' : ''}>
+                        <tr key={rowIndex} className={rowIndex === 0 ? 'border-b border-[#0c4a45]' : ''}>
                           {row.map((cell, cellIndex) => (
                             <td
                               key={cellIndex}
                               className={
                                 'py-1.5 pr-4 align-top ' +
-                                (rowIndex === 0 ? 'font-bold text-[#1b2622]' : 'text-[#1b2622]')
+                                (rowIndex === 0 ? 'font-medium text-ink' : 'text-ink')
                               }
                             >
                               {cell}
@@ -95,7 +95,7 @@ export default function OcrText({ text, raw }: { text: string; raw?: string | nu
               ) : (
                 <p
                   key={index}
-                  className="whitespace-pre-wrap break-words py-2 text-sm leading-6 text-[#1b2622] first:pt-0 last:pb-0"
+                  className="whitespace-pre-wrap break-words py-2 text-[13px] leading-6 text-ink first:pt-0 last:pb-0"
                 >
                   {block.lines.join('\n')}
                 </p>

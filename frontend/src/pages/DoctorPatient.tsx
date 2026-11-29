@@ -9,12 +9,13 @@ import { Summary } from '../components/Summary'
 import RiskBadge from '../components/RiskBadge'
 import { Icon } from '../components/Icon'
 import EmptyArt from '../components/EmptyArt'
+import ArtSlot from '../components/art/ArtSlot'
+import WaterDepth from '../components/art/WaterDepth'
 import AvatarPatient from '../components/AvatarPatient'
 import OcrText from '../components/OcrText'
 import { CardFormFields, CardView, defaultCardForm } from '../components/CardAnamnesis'
 import type { CardFormState } from '../components/CardAnamnesis'
 import RiskSystems from '../components/RiskSystems'
-import PageHeader from '../components/PageHeader'
 import { Skeleton, SkeletonCard, SkeletonRows } from '../components/Skeleton'
 import { categoryLabel, DOC_CATEGORIES } from './medcard/shared'
 import type { DoctorOrder, DocumentItem, Measurement, MedCard, OcrResult, SymptomNote, User, DoctorNote, Visit, VisitStatus } from '../types'
@@ -116,61 +117,53 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
 
   return (
     <>
-      <section className="panel">
-        <h2 className="text-[14px] font-medium text-ink mb-1">Замеры <span className="text-ink-soft font-normal">· {items.length}</span></h2>
-        <div className="overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Замер</th>
-                <th>Статус</th>
-                <th className="!text-right">Разбор</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 && (
-                <tr><td colSpan={3} className="text-center text-sm text-ink-soft py-8">Замеров пока нет</td></tr>
-              )}
-              {items.map((m) => (
-                <tr key={m.id} className={m.id === selectedId ? 'bg-[#f4f8f6]' : ''}>
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
-                        {m.recorded_at.slice(8, 10)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-medium tabular-nums">{shortDate(m.recorded_at)}</div>
-                        <div className="text-[12px] text-ink-soft truncate max-w-[420px]"><Summary m={m} /></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    {m.analysis ? (
-                      <span className={`${riskBadgeClass[m.analysis.risk_level]} badge`}>
-                        {riskLabels[m.analysis.risk_level]}
-                      </span>
-                    ) : '—'}
-                  </td>
-                  <td className="!text-right">
-                    <button
-                      className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 whitespace-nowrap"
-                      onClick={() => setSelectedId(m.id === selectedId ? null : m.id)}
-                    >
-                      {m.id === selectedId ? 'Свернуть' : 'Разобрать'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <section>
+        <h2 className="text-[15px] font-medium text-ink">
+          Замеры <span className="text-ink-soft font-normal">· {items.length}</span>
+        </h2>
+        {items.length === 0 ? (
+          <p className="text-[13px] text-ink-soft mt-4">Замеров пока нет</p>
+        ) : (
+          <div className="mt-3">
+            {items.map((m) => (
+              <button
+                key={m.id}
+                className="list-row w-full text-left"
+                onClick={() => setSelectedId(m.id === selectedId ? null : m.id)}
+                aria-expanded={m.id === selectedId}
+              >
+                <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
+                  {m.recorded_at.slice(8, 10)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`list-row-title block text-[13.5px] font-medium tabular-nums ${m.id === selectedId ? 'text-[#cbfffc]' : 'text-ink'}`}>
+                    {shortDate(m.recorded_at)}
+                  </span>
+                  <span className="block text-[12px] text-ink-soft truncate">
+                    <Summary m={m} />
+                  </span>
+                </span>
+                {m.analysis ? (
+                  <span className={`${riskBadgeClass[m.analysis.risk_level]} badge shrink-0`}>
+                    {riskLabels[m.analysis.risk_level]}
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-ink-soft shrink-0">—</span>
+                )}
+                <span className="text-[12px] text-ink-soft shrink-0 w-[74px] text-right">
+                  {m.id === selectedId ? 'Свернуть' : 'Разобрать'}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {selected && a && (
         <section className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <h2 className="text-[14px] font-medium text-ink">Разбор замера</h2>
+              <h2 className="text-[15px] font-medium text-ink">Разбор замера</h2>
               <RiskBadge level={a.risk_level} />
               {a.risk_level === 'red' && !a.doctor_seen_at && (
                 <button className="btn btn-ghost btn-sm"
@@ -187,8 +180,8 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
             {a.findings.map((f) => <IndicatorCard key={f.key} finding={f} />)}
           </div>
 
-          <div className="panel">
-            <h3 className="text-[14px] font-medium text-ink">
+          <div className="doc-block">
+            <h3 className="text-[15px] font-medium text-ink">
               Комментарии врача {a.notes && a.notes.length > 0 && <span className="text-ink-soft font-normal">· {a.notes.length}</span>}
             </h3>
 
@@ -271,12 +264,12 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
 
   if (editing) {
     return (
-      <form onSubmit={save} className="panel flex flex-col gap-4">
-        <h2 className="text-[14px] font-medium text-ink">Правка анкеты пациента</h2>
+      <form onSubmit={save} className="doc-block flex flex-col gap-4">
+        <h2 className="text-[15px] font-medium text-ink">Правка анкеты пациента</h2>
         <CardFormFields form={form} setField={setField} />
         {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
         <div className="flex gap-2">
-          <button className="btn btn-gold" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+          <button className="btn btn-ghost" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
           <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Отмена</button>
         </div>
       </form>
@@ -288,12 +281,13 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
       {/* Риск-профиль по системам: картина одним взглядом */}
       <RiskSystems items={items} survey={card.survey} alarmKeys={card.alarm_keys} />
 
-      {/* ИИ-сводка */}
-      <div className="panel">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-medium text-ink">Сводка к приёму</h2>
-          <span className="text-[11.5px] text-ink-soft">формируется языковой моделью, данные обезличены</span>
-        </div>
+      {/* Сводка к приёму */}
+      <div className="doc-block relative overflow-hidden">
+        <ArtSlot slot="doctor-summary" variant="band" className="no-print">
+          <WaterDepth />
+        </ArtSlot>
+        <div className="relative flex flex-col gap-3">
+        <h2 className="text-[15px] font-medium text-ink">Сводка к приёму</h2>
         {summaryBusy && <p className="text-[13px] text-ink-soft mt-3">Готовим сводку по данным пациента…</p>}
         {!summaryBusy && summary && (
           <p className="text-[13px] leading-relaxed text-ink whitespace-pre-wrap mt-3">{summary}</p>
@@ -306,17 +300,23 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
             Краткая выжимка: анамнез, жалобы, динамика показателей и на что обратить внимание.
           </p>
         )}
+        {summary && (
+          <p className="text-[11.5px] text-ink-soft mt-3">
+            Сводка сформирована языковой моделью по обезличенным данным пациента.
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 mt-4 no-print">
-          <button className="btn btn-gold btn-sm" disabled={summaryBusy} onClick={askSummary}>
+          <button className="btn btn-ghost btn-sm" disabled={summaryBusy} onClick={askSummary}>
             {summary ? 'Обновить сводку' : 'Сгенерировать сводку'}
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => window.print()}>Печать карточки</button>
         </div>
+        </div>
       </div>
 
       {/* Анкета */}
-      <div className="panel">
-        <h2 className="text-[14px] font-medium text-ink mb-3">Анкета-анамнез</h2>
+      <div className="doc-block">
+        <h2 className="text-[15px] font-medium text-ink mb-3">Анкета-анамнез</h2>
         <CardView card={card} alarmKeys={card.alarm_keys} />
         <div className="mt-4 no-print">
           <button
@@ -358,7 +358,7 @@ function CloseVisitForm({ visit, onDone }: { visit: Visit; onDone: (visit: Visit
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 bg-[#f7f9f8] rounded-md p-4 border border-line">
+    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 bg-[#001b1a] rounded-md p-4 border border-line">
       <div className="text-[13px] font-medium text-ink">Принять пациента</div>
       <div>
         <label className="flip-label" htmlFor="cl-conclusion">Заключение</label>
@@ -373,7 +373,7 @@ function CloseVisitForm({ visit, onDone }: { visit: Visit; onDone: (visit: Visit
                   value={recommendations} onChange={(e) => setRecommendations(e.target.value)} />
       </div>
       {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
-      <button className="btn btn-gold w-fit btn-sm" disabled={busy || !conclusion.trim()}>
+      <button className="btn btn-ghost btn-sm w-fit" disabled={busy || !conclusion.trim()}>
         {busy ? 'Сохраняем…' : 'Завершить приём'}
       </button>
     </form>
@@ -397,11 +397,11 @@ function VisitsTab({ visits, onVisits }: {
   return (
     <div className="flex flex-col gap-4">
       <section>
-        <h2 className="text-[14px] font-medium text-ink mb-3">
+        <h2 className="text-[15px] font-medium text-ink mb-3">
           Ждут приёма <span className="text-ink-soft font-normal">· {planned.length}</span>
         </h2>
         {planned.length === 0 ? (
-          <div className="panel p-6 text-center text-[13px] text-ink-soft">
+          <div className="py-8 text-[13px] text-ink-soft">
             Плановых приёмов нет.
           </div>
         ) : (
@@ -421,7 +421,7 @@ function VisitsTab({ visits, onVisits }: {
                 {openId === v.id ? (
                   <CloseVisitForm visit={v} onDone={onDone} />
                 ) : (
-                  <button className="btn btn-gold btn-sm mt-3" onClick={() => setOpenId(v.id)}>
+                  <button className="btn btn-ghost btn-sm mt-3" onClick={() => setOpenId(v.id)}>
                     Принять пациента
                   </button>
                 )}
@@ -432,7 +432,7 @@ function VisitsTab({ visits, onVisits }: {
       </section>
 
       <section>
-        <h2 className="text-[14px] font-medium text-ink mb-3">
+        <h2 className="text-[15px] font-medium text-ink mb-3">
           История приёмов <span className="text-ink-soft font-normal">· {history.length}</span>
         </h2>
         {history.length === 0 ? (
@@ -530,17 +530,17 @@ function DocumentsDoctorTab({ patientId }: { patientId: string }) {
       {docs === null ? (
         <SkeletonRows rows={3} />
       ) : docs.length === 0 ? (
-        <div className="panel py-8 text-center text-[13px] text-ink-soft">
+        <div className="py-8 text-[13px] text-ink-soft">
           Пациент ещё не загрузил ни одного документа.
         </div>
       ) : (
-        <div className="panel divide-y divide-[#eef4f3]">
+        <div className="divide-y divide-[#0c4a45]">
           {docs.map((d) => (
             <div key={d.id} className="py-3">
               <div className="flex items-center gap-3">
                 <span className="emoji-box"><Icon name="doc" size={18} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-[#1b2622] truncate">{d.title}</div>
+                  <div className="text-[13.5px] font-medium text-ink truncate">{d.title}</div>
                   <div className="text-xs text-ink-soft">
                     {categoryLabel(d.category)} · {fmtSize(d.size)} · {d.uploaded_at.slice(0, 16).replace('T', ' ')}
                   </div>
@@ -588,9 +588,9 @@ function SymptomsSection({ patientId }: { patientId: string }) {
   if (!notes || notes.length === 0) return null
 
   return (
-    <div className="panel">
+    <div className="doc-block">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-[14px] font-medium text-ink">Дневник самочувствия</h2>
+        <h2 className="text-[15px] font-medium text-ink">Дневник самочувствия</h2>
         <span className="text-[11.5px] text-ink-soft">· {notes.length}</span>
       </div>
       <div className="flex flex-col gap-2">
@@ -653,8 +653,8 @@ function OrdersSection({ patientId }: { patientId: string }) {
   const history = orders?.filter((o) => o.status !== 'planned') ?? []
 
   return (
-    <div className="panel">
-      <h2 className="text-[14px] font-medium text-ink mb-1">Направления</h2>
+    <div className="doc-block">
+      <h2 className="text-[15px] font-medium text-ink mb-1">Направления</h2>
       <p className="text-[12px] text-ink-soft mb-4">
         «Сдать анализ X» — чеклист появится у пациента в медкарте. Категория подскажет,
         какой бланк загрузить в Документы.
@@ -677,7 +677,7 @@ function OrdersSection({ patientId }: { patientId: string }) {
             ))}
           </select>
         </div>
-        <button className="btn btn-gold" disabled={busy || !title.trim()}>
+        <button className="btn btn-ghost" disabled={busy || !title.trim()}>
           {busy ? 'Создаём…' : 'Создать направление'}
         </button>
       </form>
@@ -721,7 +721,6 @@ export default function DoctorPatient() {
   const [patient, setPatient] = useState<User | null>(null)
   const [items, setItems] = useState<Measurement[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [tab, setTab] = useState<Tab>('measurements')
   const [card, setCard] = useState<MedCard | null>(null)
   const [cardLoading, setCardLoading] = useState(true)
   const [cardError, setCardError] = useState('')
@@ -754,7 +753,7 @@ export default function DoctorPatient() {
 
   if (error) {
     return (
-      <div className="panel p-8 text-center">
+      <div className="py-10 text-center">
         <p className="text-[13.5px] text-coral-dark mb-4">{error}</p>
         <Link to="/patients" className="btn btn-ghost">К списку пациентов</Link>
       </div>
@@ -792,18 +791,17 @@ export default function DoctorPatient() {
   }
 
   return (
-    <div className="flex flex-col gap-6 stagger">
-      <div className="no-print">
-        <PageHeader
-          eyebrow={<><Link to="/patients" className="hover:underline">Пациенты</Link> · карточка</>}
-          title={patient.name || '(без имени)'}
-          actions={<Link to="/patients" className="btn btn-ghost"><Icon name="chevron-left" size={14} /> К списку</Link>}
-        />
-      </div>
+    <div className="flex flex-col gap-10 page-enter">
+      <header className="no-print pb-6 border-b border-line">
+        <Link to="/patients" className="quiet-link">
+          <Icon name="chevron-left" size={13} /> К списку
+        </Link>
+        <h1 className="page-title mt-3">{patient.name || '(без имени)'}</h1>
+      </header>
 
       {/* Профиль: аватар + мета-строка */}
-      <section className="flex flex-wrap items-center gap-x-8 gap-y-4 pb-5 border-b border-line">
-        <span className="w-11 h-11 rounded-full grid place-items-center bg-[#edf2f0] text-teal-deep shrink-0">
+      <section className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <span className="doctor-avatar" style={{ width: 44, height: 44 }}>
           <AvatarPatient size={26} />
         </span>
         <dl className="flex flex-wrap gap-x-8 gap-y-3 text-[13px]">
@@ -832,26 +830,26 @@ export default function DoctorPatient() {
         </dl>
       </section>
 
-      <div className="flex gap-2 flex-wrap no-print">
+      {/* Содержание документа */}
+      <nav className="doc-toc no-print" aria-label="Разделы карты пациента">
         {TABS.map((t) => (
-          <button
+          <a
             key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`btn btn-sm ${tab === t.key ? 'btn-gold' : 'btn-ghost'}`}
-            aria-pressed={tab === t.key}
+            href={`#psec-${t.key}`}
+            onClick={(e) => {
+              e.preventDefault()
+              document.getElementById(`psec-${t.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
           >
-            <Icon name={t.icon} size={14} />
             {t.label}
             {t.key === 'visits' && plannedCount > 0 && (
-              <span className={tab === t.key ? 'text-white/70 tabular-nums' : 'text-ink-soft tabular-nums'}>
-                {plannedCount}
-              </span>
+              <span className="ml-1.5 text-ink-soft tabular-nums">{plannedCount}</span>
             )}
-          </button>
+          </a>
         ))}
-      </div>
+      </nav>
 
-      {tab === 'measurements' && (
+      <section id="psec-measurements" className="scroll-mt-24">
         <MeasurementsTab
           items={items}
           selectedId={selectedId}
@@ -859,31 +857,52 @@ export default function DoctorPatient() {
           onNoteAdded={onNoteAdded}
           onMarkSeen={(aid: number) => markSignal(aid)}
         />
-      )}
-      {tab === 'medcard' && (cardLoading || cardError || !card) && (
-        <>
-          {cardLoading && (
-            <div className="flex flex-col gap-6" aria-busy>
-              <Skeleton w="38%" h={20} r={4} />
-              <SkeletonCard lines={4} />
-              <SkeletonCard lines={3} />
-            </div>
+      </section>
+
+      <section id="psec-medcard" className="scroll-mt-24">
+        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+          Медкарта
+        </h2>
+        <div className="mt-6">
+          {(cardLoading || cardError || !card) && (
+            <>
+              {cardLoading && (
+                <div className="flex flex-col gap-6" aria-busy>
+                  <Skeleton w="38%" h={20} r={4} />
+                  <SkeletonCard lines={4} />
+                </div>
+              )}
+              {!cardLoading && cardError && (
+                <div className="flex flex-col items-start gap-3">
+                  <div className="text-[12.5px] text-coral-dark">{cardError}</div>
+                  <button className="quiet-link text-[12.5px]" onClick={loadCard}>Повторить</button>
+                </div>
+              )}
+            </>
           )}
-          {!cardLoading && cardError && (
-            <div className="flex flex-col items-start gap-3">
-              <div className="text-[12.5px] text-coral-dark">{cardError}</div>
-              <button className="btn btn-ghost" onClick={loadCard}>Повторить</button>
-            </div>
+          {!cardLoading && !cardError && card && (
+            <MedcardTab patientId={id!} items={items} card={card} onCardSaved={setCard} />
           )}
-        </>
-      )}
-      {tab === 'medcard' && !cardLoading && !cardError && card && (
-        <MedcardTab patientId={id!} items={items} card={card} onCardSaved={setCard} />
-      )}
-      {tab === 'visits' && (
-        <VisitsTab visits={visits} onVisits={setVisits} />
-      )}
-      {tab === 'documents' && <DocumentsDoctorTab patientId={id!} />}
+        </div>
+      </section>
+
+      <section id="psec-visits" className="scroll-mt-24">
+        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+          Приёмы
+        </h2>
+        <div className="mt-6">
+          <VisitsTab visits={visits} onVisits={setVisits} />
+        </div>
+      </section>
+
+      <section id="psec-documents" className="scroll-mt-24">
+        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+          Документы
+        </h2>
+        <div className="mt-6">
+          <DocumentsDoctorTab patientId={id!} />
+        </div>
+      </section>
     </div>
   )
 }

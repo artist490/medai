@@ -23,7 +23,7 @@ export default function IndicatorCard({ finding }: { finding: Finding }) {
         <span className={`${badge.cls} badge`}>{badge.text}</span>
       </div>
       <div className="flex items-baseline gap-1.5 mt-2">
-        <span className="text-[24px] font-semibold tracking-[-0.02em] tabular-nums">{finding.value}</span>
+        <span className="text-[26px] font-medium tracking-[-0.03em] tabular-nums text-lavender">{finding.value}</span>
         <span className="text-[12px] text-ink-soft">{finding.unit}</span>
         <span className="ml-auto text-[11.5px] text-ink-soft tabular-nums">
           норма {finding.norm}

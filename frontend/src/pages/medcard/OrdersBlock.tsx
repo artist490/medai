@@ -24,9 +24,9 @@ export default function OrdersBlock() {
   }
 
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-[14px] font-medium text-ink">Направления врача</h2>
+        <h2 className="text-[15px] font-medium text-ink">Направления врача</h2>
         {planned.length > 0 && (
           <span className="text-[11.5px] text-ink-soft">· {planned.length} к сдаче</span>
         )}
@@ -44,7 +44,7 @@ export default function OrdersBlock() {
                   )}
                 </div>
               </div>
-              <button className="btn btn-teal btn-sm" onClick={() => complete(o)}>
+              <button className="btn btn-on btn-sm" onClick={() => complete(o)}>
                 Отметить выполненным
               </button>
             </div>

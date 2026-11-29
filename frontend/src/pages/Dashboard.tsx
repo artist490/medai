@@ -4,22 +4,21 @@
 // точкой и словом, без цветных плашек.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Cell, CartesianGrid, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import * as api from '../api'
 import type { Finding, Measurement, Stats, Visit } from '../types'
 import type { Goals, RiskLevel, Status } from '../types'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
-import EmptyArt from '../components/EmptyArt'
+import ArtSlot from '../components/art/ArtSlot'
 import AvatarDoctor from '../components/AvatarDoctor'
 import { Summary } from '../components/Summary'
-import PageHeader from '../components/PageHeader'
-import { Skeleton, SkeletonCard, SkeletonRows } from '../components/Skeleton'
+import { Skeleton, SkeletonCard } from '../components/Skeleton'
 
 const riskColors: Record<RiskLevel, string> = {
-  green: '#0b5c58',
-  yellow: '#a8760a',
-  red: '#a4231d',
+  green: '#4fd8ca',
+  yellow: '#ffce6b',
+  red: '#ff7a70',
 }
 const riskLabels: Record<RiskLevel, string> = {
   green: 'Норма',
@@ -36,6 +35,9 @@ const statusClass: Record<Status, string> = {
   warn: 'badge-gold',
   alarm: 'badge-red',
 }
+
+// Графики: два тона бирюзы различают ряды, лаванда — точка актуального значения
+const CHART = { systolic: '#cbfffc', diastolic: '#35bfb2', orb: '#fde9ff' }
 
 function findingByKey(findings: Finding[] | undefined, key: string): Finding | undefined {
   return findings?.find((f) => f.key === key)
@@ -94,7 +96,7 @@ function MetricCell(props: {
       </div>
       {progress !== null ? (
         <div className="mt-2">
-          <div className="h-1 rounded-full bg-[#eceeec] overflow-hidden">
+          <div className="h-1 rounded-full bg-[#0c4a45] overflow-hidden">
             <div className="h-full rounded-full bg-teal-dark" style={{ width: progress + '%' }} />
           </div>
           <div className="mt-1.5 text-[11.5px] text-ink-soft tabular-nums">
@@ -203,29 +205,14 @@ export default function Dashboard() {
   }, [items])
 
   return (
-    <div className="flex flex-col gap-6 stagger">
-      <PageHeader
-        eyebrow={latest ? `Последний замер · ${shortDate(latest.recorded_at)}` : undefined}
-        title="Обзор здоровья"
-        actions={
-          <>
-            {latest && (
-              <Link to={`/result/${latest.id}`} className="btn btn-ghost">
-                Последний разбор
-              </Link>
-            )}
-            <Link to="/new" className="btn btn-gold">
-              <Icon name="pressure" size={16} /> Новый замер
-            </Link>
-          </>
-        }
-      />
+    <div className="flex flex-col gap-12 page-enter">
+      <h1 className="sr-only">Обзор здоровья</h1>
 
       {loading && (
-        <div className="flex flex-col gap-5" aria-busy>
-          <Skeleton w="45%" h={26} r={4} />
-          <SkeletonCard lines={4} />
-          <SkeletonRows rows={4} />
+        <div className="flex flex-col gap-6" aria-busy>
+          <Skeleton w="30%" h={14} r={4} />
+          <Skeleton w="58%" h={68} r={8} />
+          <SkeletonCard lines={3} />
         </div>
       )}
 
@@ -238,94 +225,169 @@ export default function Dashboard() {
 
       {!loading && !error && (
         <>
-          {nextVisit && (
-            <Link
-              to="/medcard"
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-line rounded-lg px-4 py-3 bg-white hover:border-[#cfd6d2] transition-quick"
-            >
-              <span className="text-[12px] uppercase tracking-[0.06em] text-teal-dark font-medium">
-                Приём назначен
-              </span>
-              <span className="text-[13.5px] text-ink">
-                {nextVisit.visit_date
-                  ? `${nextVisit.visit_date.slice(8, 10)}.${nextVisit.visit_date.slice(5, 7)}.${nextVisit.visit_date.slice(0, 4)}`
-                  : 'дата уточняется'}
-                {nextVisit.reason ? ` · ${nextVisit.reason}` : ''}
-              </span>
-              <span className="ml-auto text-[12px] text-ink-soft inline-flex items-center gap-1">
-                Медкарта <Icon name="chevron" size={12} />
-              </span>
-            </Link>
-          )}
-
           {latest && a ? (
             <>
-              {showEveningReminder && (
-                <div className="flex flex-wrap items-center gap-3 border border-line rounded-lg bg-white px-4 py-3">
-                  <span className="text-[13px] text-ink">
-                    Вечерний замер ещё не сделан.
+              {/* Доминанта экрана: давление — единственный крупный объект.
+                  Ни карточки, ни сетки равных плиток: число живёт на фоне. */}
+              <section>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                  <span className="stat-label">Артериальное давление</span>
+                  <span className="text-[11.5px] text-ink-soft tabular-nums">
+                    {bpItem ? `замер ${shortDate(bpItem.recorded_at)}` : 'нет замеров с давлением'}
                   </span>
-                  <button className="btn btn-ghost btn-sm ml-auto" disabled={repeatBusy} onClick={repeatEvening}>
-                    {repeatBusy ? 'Добавляем…' : 'Повторить вечерний'}
-                  </button>
                 </div>
-              )}
-              {repeatMsg && (
-                <div className={`text-[12.5px] ${repeatMsg.kind === 'ok' ? 'text-[#146c43]' : 'text-coral-dark'}`}>
-                  {repeatMsg.text}
-                </div>
-              )}
 
-              {/* Ключевой показатель + структура замеров */}
-              <div className="grid lg:grid-cols-[1.9fr_1fr] gap-5 items-stretch">
-                <section className="panel flex flex-col justify-between">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="stat-label flex items-center gap-1.5">
-                      <Icon name="pressure" size={14} className="opacity-50" />
-                      Артериальное давление
-                    </span>
+                <div className="mt-5 flex flex-wrap items-end gap-x-7 gap-y-4">
+                  <span className="display-hero">
+                    {bpItem ? `${bpItem.systolic}/${bpItem.diastolic ?? '—'}` : '—'}
+                  </span>
+                  <div className="pb-2 flex flex-col items-start gap-2.5">
+                    <span className="text-[12.5px] text-ink-soft">мм рт. ст.</span>
                     <StatusText status={bpFinding?.status} />
                   </div>
+                </div>
 
-                  <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5">
-                    {bpItem ? (
+                <p className="mt-6 text-[15px] leading-relaxed text-ink-soft max-w-[64ch]">
+                  {bpFinding ? bpFinding.message : 'Норма для взрослых — 120/80 мм рт. ст.'}
+                </p>
+
+                {/* Действия — тихие ссылки в строке документа, не ряд кнопок */}
+                <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-3 text-[12.5px]">
+                  <Link to="/new" className="quiet-link">
+                    <Icon name="pressure" size={13} /> Новый замер
+                  </Link>
+                  {bpItem && (
+                    <Link to={`/result/${bpItem.id}`} className="quiet-link">
+                      Разбор замера <Icon name="chevron" size={12} />
+                    </Link>
+                  )}
+                  {nextVisit && (
+                    <Link to="/medcard" className="quiet-link">
+                      <Icon name="calendar" size={13} />
+                      Приём{' '}
+                      {nextVisit.visit_date
+                        ? `${nextVisit.visit_date.slice(8, 10)}.${nextVisit.visit_date.slice(5, 7)}`
+                        : 'дата уточняется'}
+                      {nextVisit.reason ? ` · ${nextVisit.reason}` : ''}
+                    </Link>
+                  )}
+                </div>
+
+                {(showEveningReminder || repeatMsg) && (
+                  <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-[12.5px]">
+                    {showEveningReminder && (
                       <>
-                        <span className="text-[46px] leading-none font-semibold tracking-[-0.035em] tabular-nums">
-                          {bpItem.systolic}/{bpItem.diastolic ?? '—'}
-                        </span>
-                        <span className="text-[12.5px] text-ink-soft">мм рт. ст.</span>
+                        <span className="text-ink">Вечерний замер ещё не сделан.</span>
+                        <button className="quiet-link" disabled={repeatBusy} onClick={repeatEvening}>
+                          {repeatBusy ? 'Добавляем…' : 'Повторить вечерний'}
+                        </button>
                       </>
-                    ) : (
-                      <span className="text-[15px] text-ink-soft">Нет замеров с давлением</span>
+                    )}
+                    {repeatMsg && (
+                      <span className={repeatMsg.kind === 'ok' ? 'text-[#5fe3a1]' : 'text-coral-dark'}>
+                        {repeatMsg.text}
+                      </span>
                     )}
                   </div>
+                )}
+              </section>
 
-                  {bpFinding ? (
-                    <p className="mt-3 text-[13.5px] leading-relaxed text-ink-soft max-w-[54ch]">
-                      {bpFinding.message}
-                    </p>
-                  ) : (
-                    <p className="mt-3 text-[13.5px] text-ink-soft">
-                      Норма для взрослых — 120/80 мм рт. ст.
-                    </p>
-                  )}
+              {/* Подчинённые показатели: одна строка, волоски, никаких плиток */}
+              <section>
+                <div className="stat-strip">
+                  <MetricCell
+                    icon="pulse" label="Пульс"
+                    value={pulseItem ? String(pulseItem.pulse) : '—'}
+                    unit={pulseItem ? 'уд/мин' : undefined}
+                    status={pulseFinding?.status}
+                    hint={pulseFinding ? 'Норма 60–100' : 'Норма 60–100 уд/мин'}
+                  />
+                  <MetricCell
+                    icon="sleep" label="Сон"
+                    value={sleepItem ? String(sleepItem.sleep_hours) : '—'}
+                    unit={sleepItem ? 'ч' : undefined}
+                    status={sleepFinding?.status}
+                    goal={goals.sleep ?? undefined}
+                    goalUnit="ч"
+                    hint={sleepFinding ? 'Норма 7–9' : 'Здесь появится продолжительность сна'}
+                  />
+                  <MetricCell
+                    icon="scale" label="ИМТ"
+                    value={bmiItem ? String(bmiItem.analysis!.bmi) : '—'}
+                    unit={bmiItem ? 'кг/м²' : undefined}
+                    status={bmiFinding?.status}
+                    hint={bmiFinding ? 'Норма 18.5–24.9' : 'Нужен рост в профиле'}
+                  />
+                </div>
+              </section>
 
-                  {bpItem && (
-                    <div className="mt-5 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-soft">
-                      <span className="tabular-nums">{shortDate(bpItem.recorded_at)}</span>
-                      <Link to={`/result/${bpItem.id}`} className="hero-detail-link text-[12.5px]">
-                        Разбор замера <Icon name="chevron" size={12} />
-                      </Link>
+              {/* Динамика и структура — на фоне, разделены волоском */}
+              <div className="grid lg:grid-cols-[1.9fr_1fr] gap-x-12 gap-y-10">
+                <section className="min-w-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
+                    <h2 className="stat-label">Давление в динамике</h2>
+                    <div className="flex gap-4">
+                      <span className="legend-pill"><span className="legend-dot" style={{ background: CHART.systolic }} />Систолическое</span>
+                      <span className="legend-pill"><span className="legend-dot" style={{ background: CHART.diastolic }} />Диастолическое</span>
                     </div>
-                  )}
+                  </div>
+                  <div className="mt-4" style={{ height: 260 }}>
+                    {bpData.length >= 2 ? (
+                      <ResponsiveContainer>
+                        <LineChart data={bpData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                          <CartesianGrid strokeDasharray="2 4" stroke="#083a36" vertical={false} />
+                          <XAxis
+                            dataKey="t"
+                            tick={{ fontSize: 10.5, fill: '#9fb0ad' }}
+                            tickLine={false}
+                            axisLine={{ stroke: '#0c4a45' }}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 10.5, fill: '#9fb0ad' }}
+                            domain={['auto', 'auto']}
+                            tickLine={false}
+                            axisLine={false}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              borderRadius: 6,
+                              border: '1px solid #0c4a45',
+                              background: '#011d1c',
+                              color: '#edfffe',
+                              fontSize: 12,
+                              boxShadow: 'none',
+                            }}
+                            labelStyle={{ color: '#bbc7c6' }}
+                            itemStyle={{ color: '#edfffe' }}
+                          />
+                          <Line
+                            type="monotone" dataKey="systolic" name="Систолическое"
+                            stroke={CHART.systolic} strokeWidth={1.6}
+                            dot={{ r: 2.5, strokeWidth: 0, fill: CHART.systolic }}
+                            activeDot={{ r: 4, fill: '#fde9ff', strokeWidth: 0 }}
+                          />
+                          <Line
+                            type="monotone" dataKey="diastolic" name="Диастолическое"
+                            stroke={CHART.diastolic} strokeWidth={1.6}
+                            dot={{ r: 2.5, strokeWidth: 0, fill: CHART.diastolic }}
+                            activeDot={{ r: 4, fill: '#fde9ff', strokeWidth: 0 }}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="h-full grid place-items-center text-[13px] text-ink-soft text-center px-6">
+                        Для графика нужно минимум два замера с давлением
+                      </div>
+                    )}
+                  </div>
                 </section>
 
-                <section className="panel flex flex-col">
-                  <h2 className="text-[14px] font-medium text-ink">Структура замеров</h2>
-                  <div className="relative flex-1 mt-2" style={{ minHeight: 168 }}>
+                <section className="min-w-0 lg:border-l lg:border-line lg:pl-12">
+                  <h2 className="stat-label">Структура замеров</h2>
+                  <div className="relative mt-3" style={{ minHeight: 148 }}>
                     {totalMeasured > 0 ? (
                       <>
-                        <ResponsiveContainer>
+                        <ResponsiveContainer width="100%" height={148}>
                           <PieChart>
                             <Pie
                               data={donutData}
@@ -343,16 +405,16 @@ export default function Dashboard() {
                         </ResponsiveContainer>
                         <div className="absolute inset-0 grid place-items-center pointer-events-none">
                           <div className="text-center">
-                            <div className="text-[22px] font-semibold tabular-nums leading-none">{totalMeasured}</div>
-                            <div className="text-[10.5px] text-ink-soft mt-1">замеров</div>
+                            <div className="text-[22px] font-medium text-lavender tabular-nums leading-none">{totalMeasured}</div>
+                            <div className="text-[10px] tracking-[0.14em] uppercase text-ink-soft mt-1.5">замеров</div>
                           </div>
                         </div>
                       </>
                     ) : (
-                      <div className="h-full grid place-items-center text-[13px] text-ink-soft">Нет данных</div>
+                      <div className="h-[148px] grid place-items-center text-[13px] text-ink-soft">Нет данных</div>
                     )}
                   </div>
-                  <div className="mt-3 pt-3 border-t border-line flex flex-col gap-1.5">
+                  <div className="mt-4 flex flex-col gap-1.5">
                     {donutData.map((d) => (
                       <div key={d.name} className="flex items-center gap-2 text-[12.5px] text-ink">
                         <span className="legend-dot" style={{ background: d.color }} />
@@ -366,171 +428,75 @@ export default function Dashboard() {
                 </section>
               </div>
 
-              {/* Вторичные показатели */}
-              <div className="stat-strip">
-                <MetricCell
-                  icon="pulse" label="Пульс"
-                  value={pulseItem ? String(pulseItem.pulse) : '—'}
-                  unit={pulseItem ? 'уд/мин' : undefined}
-                  status={pulseFinding?.status}
-                  hint={pulseFinding ? 'Норма 60–100' : 'Норма 60–100 уд/мин'}
-                />
-                <MetricCell
-                  icon="sleep" label="Сон"
-                  value={sleepItem ? String(sleepItem.sleep_hours) : '—'}
-                  unit={sleepItem ? 'ч' : undefined}
-                  status={sleepFinding?.status}
-                  goal={goals.sleep ?? undefined}
-                  goalUnit="ч"
-                  hint={sleepFinding ? 'Норма 7–9' : 'Здесь появится продолжительность сна'}
-                />
-                <MetricCell
-                  icon="scale" label="ИМТ"
-                  value={bmiItem ? String(bmiItem.analysis!.bmi) : '—'}
-                  unit={bmiItem ? 'кг/м²' : undefined}
-                  status={bmiFinding?.status}
-                  hint={bmiFinding ? 'Норма 18.5–24.9' : 'Нужен рост в профиле'}
-                />
-              </div>
-
-              {/* Динамика + комментарий врача */}
-              <div className="grid lg:grid-cols-[1.9fr_1fr] gap-5 items-stretch">
-                <section className="panel">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <h2 className="text-[14px] font-medium text-ink">Давление в динамике</h2>
-                    <div className="flex gap-4">
-                      <span className="legend-pill"><span className="legend-dot" style={{ background: riskColors.red }} />Систолическое</span>
-                      <span className="legend-pill"><span className="legend-dot" style={{ background: riskColors.green }} />Диастолическое</span>
-                    </div>
+              {/* Комментарий врача: цитата в документе, без коробки */}
+              {lastNote && (
+                <section className="border-t border-line pt-7 max-w-[72ch]">
+                  <div className="flex items-center gap-2 text-[11.5px] text-ink-soft">
+                    <AvatarDoctor size={18} /> {lastNote.doctor_name} · {lastNote.created_at.slice(0, 16)}
                   </div>
-                  <div style={{ height: 260 }}>
-                    {bpData.length >= 2 ? (
-                      <ResponsiveContainer>
-                        <LineChart data={bpData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                          <XAxis
-                            dataKey="t"
-                            tick={{ fontSize: 10.5, fill: '#7b8681' }}
-                            tickLine={false}
-                            axisLine={{ stroke: '#e3e6e3' }}
-                          />
-                          <YAxis
-                            tick={{ fontSize: 10.5, fill: '#7b8681' }}
-                            domain={['auto', 'auto']}
-                            tickLine={false}
-                            axisLine={false}
-                          />
-                          <Tooltip
-                            contentStyle={{
-                              borderRadius: 6,
-                              border: '1px solid #e3e6e3',
-                              fontSize: 12,
-                              boxShadow: '0 8px 24px -16px rgba(19,26,24,.3)',
-                            }}
-                          />
-                          <Line
-                            type="monotone" dataKey="systolic" name="Систолическое"
-                            stroke={riskColors.red} strokeWidth={1.6}
-                            dot={{ r: 2.5, strokeWidth: 0, fill: riskColors.red }}
-                            activeDot={{ r: 4 }}
-                          />
-                          <Line
-                            type="monotone" dataKey="diastolic" name="Диастолическое"
-                            stroke={riskColors.green} strokeWidth={1.6}
-                            dot={{ r: 2.5, strokeWidth: 0, fill: riskColors.green }}
-                            activeDot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <div className="h-full grid place-items-center text-[13px] text-ink-soft text-center px-6">
-                        Для графика нужно минимум два замера с давлением
-                      </div>
-                    )}
-                  </div>
+                  <p className="text-[15px] leading-relaxed text-ink mt-3">{lastNote.text}</p>
                 </section>
+              )}
 
-                <section className="panel flex flex-col">
-                  <h2 className="text-[14px] font-medium text-ink">Комментарий врача</h2>
-                  {lastNote ? (
-                    <div className="mt-3 pt-3 border-t border-line">
-                      <div className="text-[11.5px] text-ink-soft flex items-center gap-1.5">
-                        <AvatarDoctor size={18} /> {lastNote.doctor_name} · {lastNote.created_at.slice(0, 16)}
-                      </div>
-                      <p className="text-[13.5px] leading-relaxed text-ink mt-2">{lastNote.text}</p>
-                    </div>
-                  ) : (
-                    <p className="text-[13px] text-ink-soft mt-3 leading-relaxed">
-                      Заметок пока нет — врач оставит их после разбора замеров.
-                    </p>
-                  )}
-                </section>
-              </div>
-
-              {/* Последние замеры */}
-              <section className="panel">
-                <div className="flex items-center justify-between gap-3 mb-1">
-                  <h2 className="text-[14px] font-medium text-ink">Последние замеры</h2>
-                  <Link to="/history" className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 inline-flex items-center gap-1">
+              {/* Последние замеры — записи документа, не таблица */}
+              <section>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="stat-label">Последние замеры</h2>
+                  <Link to="/history" className="quiet-link text-[12px]">
                     Вся история <Icon name="chevron" size={12} />
                   </Link>
                 </div>
-                <div className="overflow-x-auto" data-full-bleed>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Замер</th>
-                        <th>Статус</th>
-                        <th className="!text-right">Детали</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.slice(0, 6).map((m) => (
-                        <tr key={m.id}>
-                          <td>
-                            <div className="flex items-center gap-3">
-                              <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
-                                {m.recorded_at.slice(8, 10)}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="font-medium">{humanDate(m.recorded_at)}</div>
-                                <div className="text-[12px] text-ink-soft truncate max-w-[420px]"><Summary m={m} /></div>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            {m.analysis && (
-                              <span className={`${statusClass[m.analysis.risk_level === 'green' ? 'ok' : m.analysis.risk_level === 'yellow' ? 'warn' : 'alarm']} badge`}>
-                                {riskLabels[m.analysis.risk_level]}
-                              </span>
-                            )}
-                          </td>
-                          <td className="!text-right">
-                            <span className="text-[12px] text-ink-soft mr-4 tabular-nums">{shortDate(m.recorded_at).slice(-5)}</span>
-                            <Link to={`/result/${m.id}`} className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 whitespace-nowrap">
-                              Открыть
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mt-4">
+                  {items.slice(0, 6).map((m) => (
+                    <Link key={m.id} to={`/result/${m.id}`} className="list-row">
+                      <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
+                        {m.recorded_at.slice(8, 10)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="list-row-title block text-[13.5px] font-medium text-ink">
+                          {humanDate(m.recorded_at)}
+                        </span>
+                        <span className="block text-[12px] text-ink-soft truncate">
+                          <Summary m={m} />
+                        </span>
+                      </span>
+                      {m.analysis && (
+                        <span className={`${statusClass[m.analysis.risk_level === 'green' ? 'ok' : m.analysis.risk_level === 'yellow' ? 'warn' : 'alarm']} badge shrink-0`}>
+                          {riskLabels[m.analysis.risk_level]}
+                        </span>
+                      )}
+                      <span className="text-[12px] text-ink-soft tabular-nums w-[36px] text-right shrink-0">
+                        {shortDate(m.recorded_at).slice(-5)}
+                      </span>
+                    </Link>
+                  ))}
                 </div>
               </section>
 
-              <p className="text-[11.5px] text-ink-soft">
+              <p className="text-[11.5px] text-ink-soft max-w-[80ch] border-t border-line pt-5">
                 Сервис не ставит диагноз. При тревожных показателях обратитесь к врачу,
                 при критических — звоните 103.
               </p>
             </>
           ) : (
-            <section className="panel py-14 px-6 text-center">
-              <EmptyArt className="mx-auto mb-4 opacity-70" />
-              <h2 className="text-[17px] font-semibold">Пока нет замеров</h2>
-              <p className="text-[13.5px] text-ink-soft mt-2 mb-5 max-w-[46ch] mx-auto leading-relaxed">
-                Внесите первый замер — давление, пульс, сон или шаги — и система
-                разберёт показатели и покажет динамику.
-              </p>
-              <Link to="/new" className="btn btn-gold">Сделать первый замер</Link>
+            /* Пустой кабинет: полоса-пульс и приглашение вместо пустого дашборда */
+            <section className="flex flex-col gap-10">
+              <ArtSlot slot="overview-pulse" src="/img/banners/overview-pulse.webp" className="w-full" />
+              <div className="max-w-[58ch]">
+                <h1 className="text-[clamp(30px,4.4vw,52px)] leading-[1.02] tracking-[-0.035em] font-medium">
+                  <span className="kinetic">Медкарта ждёт первого замера</span>
+                </h1>
+                <p className="text-[14.5px] text-ink-soft mt-6 max-w-[46ch] leading-relaxed">
+                  Внесите давление, пульс, сон или шаги — система разберёт
+                  показатели по медицинским нормам и покажет динамику.
+                </p>
+                <Link to="/new" className="btn btn-gold mt-8">
+                  Сделать первый замер
+                </Link>
+                <p className="text-[11.5px] text-ink-soft mt-6 max-w-[52ch]">
+                  Замер занимает меньше минуты. Данные видны вам и врачу вашего филиала.
+                </p>
+              </div>
             </section>
           )}
         </>

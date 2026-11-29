@@ -46,10 +46,10 @@ function Chart({ title, subtitle, icon, data, series }: {
 }) {
   if (data.length < 2) return null
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-[14px] font-medium text-ink flex items-center gap-2">
+          <h2 className="text-[15px] font-medium text-ink flex items-center gap-2">
             <Icon name={icon} size={15} className="opacity-50" /> {title}
           </h2>
           {subtitle && <p className="text-[11.5px] text-ink-soft mt-1">{subtitle}</p>}
@@ -65,25 +65,29 @@ function Chart({ title, subtitle, icon, data, series }: {
       <div style={{ height: 220 }}>
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#eceeec" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#0c4a45" vertical={false} />
             <XAxis
               dataKey="t"
-              tick={{ fontSize: 10.5, fill: '#7b8681' }}
+              tick={{ fontSize: 10.5, fill: '#bbc7c6' }}
               tickLine={false}
-              axisLine={{ stroke: '#e3e6e3' }}
+              axisLine={{ stroke: '#0c4a45' }}
             />
             <YAxis
-              tick={{ fontSize: 10.5, fill: '#7b8681' }}
+              tick={{ fontSize: 10.5, fill: '#bbc7c6' }}
               domain={['auto', 'auto']}
               tickLine={false}
               axisLine={false}
             />
             <Tooltip
+              labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
+              itemStyle={{ color: '#edfffe' }}
+              cursor={{ stroke: '#0c4a45' }}
               contentStyle={{
                 borderRadius: 6,
-                border: '1px solid #e3e6e3',
+                border: '1px solid #0c4a45',
+                background: '#011d1c',
                 fontSize: 12,
-                boxShadow: '0 8px 24px -16px rgba(19,26,24,.3)',
+                boxShadow: 'none',
               }}
             />
             {series.map((s) => (
@@ -183,93 +187,86 @@ export default function MeasurementsHistory() {
 
       <Chart title="Давление" subtitle="мм рт. ст." icon="pressure"
              data={chartData}
-             series={[{ key: 'systolic', name: 'Систолическое', color: '#a4231d' },
-                      { key: 'diastolic', name: 'Диастолическое', color: '#0b5c58' }]} />
+             series={[{ key: 'systolic', name: 'Систолическое', color: '#ff7a70' },
+                      { key: 'diastolic', name: 'Диастолическое', color: '#4fd8ca' }]} />
       <Chart title="Пульс" subtitle="уд/мин" icon="pulse"
              data={chartData}
-             series={[{ key: 'pulse', name: 'Пульс', color: '#0b5c58' }]} />
+             series={[{ key: 'pulse', name: 'Пульс', color: '#4fd8ca' }]} />
       <Chart title="Вес" subtitle="кг" icon="scale"
              data={chartData}
-             series={[{ key: 'weight_kg', name: 'Вес', color: '#3d7ea6' }]} />
+             series={[{ key: 'weight_kg', name: 'Вес', color: '#7fd4ff' }]} />
       <Chart title="ИМТ" subtitle="норма 18.5–24.9" icon="scale"
              data={bmiData}
-             series={[{ key: 'bmi', name: 'ИМТ', color: '#a8760a' }]} />
+             series={[{ key: 'bmi', name: 'ИМТ', color: '#ffce6b' }]} />
       <Chart title="Сон" subtitle="часы" icon="sleep"
              data={chartData}
-             series={[{ key: 'sleep_hours', name: 'Сон', color: '#0b5c58' }]} />
+             series={[{ key: 'sleep_hours', name: 'Сон', color: '#4fd8ca' }]} />
       <Chart title="Активность и вода" icon="steps"
              data={chartData}
-             series={[{ key: 'steps', name: 'Шаги', color: '#146c43' },
-                      { key: 'water_ml', name: 'Вода, мл', color: '#3d7ea6' }]} />
+             series={[{ key: 'steps', name: 'Шаги', color: '#5fe3a1' },
+                      { key: 'water_ml', name: 'Вода, мл', color: '#7fd4ff' }]} />
 
       {/* Все замеры */}
-      <section className="panel">
+      <section className="doc-block">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="text-[14px] font-medium text-ink">
+          <h2 className="text-[15px] font-medium text-ink">
             Все замеры
             {filtered.length > 0 && <span className="text-ink-soft font-normal"> · {filtered.length}</span>}
           </h2>
         </div>
-        <div className="overflow-x-auto" data-full-bleed>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Замер</th>
-                <th>Статус</th>
-                <th className="!text-right">Действия</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="text-center text-sm text-ink-soft py-8">
-                    {query ? `Ничего не найдено по «${query}»` : (<span className="inline-flex items-center gap-1">Замеров пока нет. Сделайте первый во вкладке «Замер» <Icon name="stethoscope" size={14} /></span>)}
-                  </td>
-                </tr>
-              )}
-              {filtered.map((m) => (
-                <tr key={m.id}>
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
-                        {m.recorded_at.slice(8, 10)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-medium">{humanDate(m.recorded_at)}</div>
-                        <div className="text-xs text-ink-soft truncate max-w-[420px]"><Summary m={m} /></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    {m.analysis ? (
-                      <span className={`${statusBadgeClass[m.analysis.risk_level]} badge`}>
-                        {riskLabels[m.analysis.risk_level]}
-                      </span>
-                    ) : '—'}
-                  </td>
-                  <td className="!text-right whitespace-nowrap">
-                    <span className="text-[12px] text-ink-soft mr-4 tabular-nums">{humanTime(m.recorded_at)}</span>
-                    <Link to={`/result/${m.id}`} className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 mr-3">
-                      Открыть
-                    </Link>
-                    <button
-                      className="topbar-icon !w-9 !h-9 !text-sm"
-                      title="Удалить замер"
-                      aria-label="Удалить замер"
-                      onClick={async () => {
-                        if (!window.confirm('Удалить этот замер?')) return
-                        await api.deleteMeasurement(m.id)
-                        setItems((prev) => prev.filter((x) => x.id !== m.id))
-                      }}
-                    >
-                      <Icon name="trash" size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {filtered.length === 0 ? (
+          <p className="text-[13px] text-ink-soft mt-3">
+            {query
+              ? `Ничего не найдено по «${query}»`
+              : (<span className="inline-flex items-center gap-1">Замеров пока нет. Сделайте первый в разделе «Замеры» <Icon name="stethoscope" size={14} /></span>)}
+          </p>
+        ) : (
+          <div className="mt-3">
+            {filtered.map((m) => (
+              <div key={m.id} className="list-row">
+                <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
+                  {m.recorded_at.slice(8, 10)}
+                </span>
+                <Link to={`/result/${m.id}`} className="min-w-0 flex-1 group">
+                  <span className="list-row-title block text-[13.5px] font-medium text-ink">
+                    {humanDate(m.recorded_at)}
+                  </span>
+                  <span className="block text-[12px] text-ink-soft truncate">
+                    <Summary m={m} />
+                  </span>
+                </Link>
+                {m.analysis ? (
+                  <span className={`${statusBadgeClass[m.analysis.risk_level]} badge shrink-0`}>
+                    {riskLabels[m.analysis.risk_level]}
+                  </span>
+                ) : (
+                  <span className="text-[12px] text-ink-soft shrink-0">—</span>
+                )}
+                <span className="text-[12px] text-ink-soft tabular-nums w-[52px] text-right shrink-0 hidden sm:block">
+                  {humanTime(m.recorded_at)}
+                </span>
+                <Link
+                  to={`/result/${m.id}`}
+                  className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 shrink-0 no-print"
+                >
+                  Открыть
+                </Link>
+                <button
+                  className="topbar-icon !w-8 !h-8 shrink-0 no-print"
+                  title="Удалить замер"
+                  aria-label="Удалить замер"
+                  onClick={async () => {
+                    if (!window.confirm('Удалить этот замер?')) return
+                    await api.deleteMeasurement(m.id)
+                    setItems((prev) => prev.filter((x) => x.id !== m.id))
+                  }}
+                >
+                  <Icon name="trash" size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   )

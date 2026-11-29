@@ -50,11 +50,13 @@ export default function SymptomDiary() {
   }
 
   return (
-    <section className="panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-        <h2 className="text-[14px] font-medium text-ink">Дневник самочувствия</h2>
-        {notes && notes.length > 0 && <span className="text-[11.5px] text-ink-soft">· {notes.length}</span>}
-      </div>
+    <section className="doc-block">
+      <h2 className="text-[15px] font-medium text-ink mb-1">
+        Дневник самочувствия
+        {notes && notes.length > 0 && (
+          <span className="text-ink-soft font-normal"> · {notes.length}</span>
+        )}
+      </h2>
       <p className="text-[12px] text-ink-soft mb-4">
         Короткие записи о состоянии между приёмами — врач увидит их в вашей карточке.
       </p>
@@ -70,8 +72,8 @@ export default function SymptomDiary() {
                 <button key={value} type="button" role="radio" aria-checked={on}
                         onClick={() => setWellbeing(value)}
                         className={`rounded border py-2 text-[11.5px] transition-quick ${
-                          on ? 'border-teal-dark bg-[#f4f8f6] text-ink font-medium'
-                             : 'border-line text-ink-soft hover:border-[#c4ccc8]'
+                          on ? 'border-teal-dark bg-[#004440] text-ink font-medium'
+                             : 'border-line text-ink-soft hover:border-[#17635c]'
                         }`}>
                   {value} · {label.split(' ')[0]}
                 </button>

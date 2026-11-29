@@ -7,10 +7,10 @@ import type { LabTrendPoint } from '../../types'
 
 // Точка графика: отклонение от нормы — тёплый цвет, норма — фирменный
 const STATUS_COLORS: Record<string, string> = {
-  normal: '#2e7d5b',
-  high: '#b07a4a',
-  low: '#b07a4a',
-  unknown: '#2e7d5b',
+  normal: '#5fe3a1',
+  high: '#ffce6b',
+  low: '#ffce6b',
+  unknown: '#4fd8ca',
 }
 
 function fmtDate(iso: string): string {
@@ -53,9 +53,9 @@ export default function LabTrends() {
   const unit = points[0]?.unit || ''
 
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-[14px] font-medium text-ink">Динамика показателей анализов</h2>
+        <h2 className="text-[15px] font-medium text-ink">Динамика показателей анализов</h2>
         <select
           className="flip-input !py-1.5 text-[13px] max-w-[240px]"
           value={selected}
@@ -82,23 +82,24 @@ export default function LabTrends() {
           <div className="h-[180px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e8eeec" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#6a7772' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#6a7772' }} tickLine={false} axisLine={false} width={42} />
+                <CartesianGrid strokeDasharray="2 4" stroke="#083a36" vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#9fb0ad' }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#9fb0ad' }} tickLine={false} axisLine={false} width={42} />
                 <Tooltip
                   formatter={(value: number | string) => [`${value}${unit ? ' ' + unit : ''}`, 'Значение']}
-                  labelStyle={{ color: '#1b2622', fontWeight: 600, fontSize: 12 }}
-                  contentStyle={{ borderRadius: 8, border: '1px solid #e4ebe9', fontSize: 12 }}
+                  labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
+                  itemStyle={{ color: '#edfffe' }}
+                  contentStyle={{ borderRadius: 6, border: '1px solid #0c4a45', background: '#011d1c', fontSize: 12, boxShadow: 'none' }}
                 />
                 <Line
                   type="monotone"
                   dataKey="value"
-                  stroke="#2e7d5b"
-                  strokeWidth={2}
+                  stroke="#4fd8ca"
+                  strokeWidth={1.6}
                   dot={({ cx, cy, payload }: { cx?: number; cy?: number; payload?: { status?: string } }) => {
                     if (cx === undefined || cy === undefined) return <g />
-                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#2e7d5b'
-                    return <circle cx={cx} cy={cy} r={4} fill={color} stroke="#fff" strokeWidth={1.5} />
+                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#4fd8ca'
+                    return <circle cx={cx} cy={cy} r={4} fill={color} stroke="#011d1c" strokeWidth={1.5} />
                   }}
                   isAnimationActive={false}
                 />
@@ -112,7 +113,7 @@ export default function LabTrends() {
                 <span>{p.value}{p.unit ? ` ${p.unit}` : ''}</span>
                 <span className="truncate max-w-[240px]">{p.title}</span>
                 {p.status === 'high' || p.status === 'low' ? (
-                  <span className="text-[#b07a4a]">отклонение</span>
+                  <span className="text-[#ffce6b]">отклонение</span>
                 ) : null}
               </li>
             ))}

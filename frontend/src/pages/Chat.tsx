@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as api from '../api'
 import { useAuth } from '../auth'
 import { Icon } from '../components/Icon'
-import EmptyArt from '../components/EmptyArt'
-import PageHeader from '../components/PageHeader'
+import ArtSlot from '../components/art/ArtSlot'
+import AssistantEmblem from '../components/art/AssistantEmblem'
 import { Skeleton } from '../components/Skeleton'
 import type { ChatMessage } from '../types'
 
@@ -115,20 +115,15 @@ export default function Chat() {
   const chips = user?.role === 'doctor' ? DOCTOR_CHIPS : PATIENT_CHIPS
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-3xl mx-auto h-[calc(100dvh-150px)] sm:h-auto sm:min-h-[520px]">
-      <div className="shrink-0">
-        <PageHeader
-          eyebrow="Помощник по вашим данным"
-          title="Ассистент"
-          actions={
-            items.length > 0 ? (
-              <button className="btn btn-ghost btn-sm" onClick={clear} disabled={busy}>
-                <Icon name="trash" size={13} /> Очистить
-              </button>
-            ) : undefined
-          }
-        />
-      </div>
+    <div className="flex flex-col gap-4 w-full max-w-3xl h-[calc(100dvh-180px)] min-h-[400px] sm:h-auto sm:min-h-0">
+      <header className="shrink-0 pb-6 border-b border-line">
+        <h1 className="page-title">Ассистент</h1>
+        {items.length > 0 && (
+          <button className="quiet-link no-print mt-3" onClick={clear} disabled={busy}>
+            <Icon name="trash" size={13} /> Очистить
+          </button>
+        )}
+      </header>
 
       <p className="text-[11.5px] leading-relaxed text-ink-soft max-w-[74ch] shrink-0">
         Ассистент видит {user?.role === 'doctor' ? 'данные пациентов вашего филиала' : 'ваши замеры и разборы'}.
@@ -139,7 +134,7 @@ export default function Chat() {
       {/* Лента сообщений */}
       <div
         ref={boxRef}
-        className="flex-1 min-h-0 flex flex-col gap-4 border border-line bg-white rounded-lg p-4 sm:max-h-[54vh] overflow-y-auto"
+        className="flex-1 min-h-[140px] sm:flex-none sm:min-h-[180px] flex flex-col gap-5 border-t border-line pt-6 sm:max-h-[54vh] overflow-y-auto pr-1"
       >
         {historyLoading && (
           <div className="flex flex-col gap-3 py-2" aria-busy>
@@ -158,7 +153,9 @@ export default function Chat() {
 
         {!historyLoading && items.length === 0 && !error && (
           <div className="grid place-items-center py-8 text-center">
-            <EmptyArt className="mx-auto mb-3 opacity-70" />
+            <ArtSlot slot="assistant-emblem" className="w-[112px] mx-auto mb-4">
+              <AssistantEmblem />
+            </ArtSlot>
             <p className="text-[13.5px] font-medium text-ink">Переписки пока нет</p>
             <p className="text-[12.5px] text-ink-soft max-w-[44ch] mt-1.5 leading-relaxed">
               Спросите о показателях — ассистент сам поднимет нужные замеры, разборы
@@ -202,12 +199,12 @@ export default function Chat() {
         <div className="text-[12.5px] text-coral-dark" role="alert" aria-live="polite">{error}</div>
       )}
 
-      {/* Подсказки */}
-      <div className="shrink-0 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible">
+      {/* Подсказки: тихие ссылки в одну-две строки, не ряд кнопок */}
+      <div className="shrink-0 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px]">
         {chips.map((c) => (
           <button
             key={c}
-            className="chip-btn whitespace-nowrap shrink-0 sm:shrink"
+            className="text-ink-soft hover:text-[#cbfffc] transition-quick text-left disabled:opacity-40"
             onClick={() => send(c)}
             disabled={busy}
           >
@@ -217,9 +214,9 @@ export default function Chat() {
       </div>
 
       {/* Ввод */}
-      <div className="chat-dock shrink-0 sticky bottom-[74px] z-20 -mx-4 px-4 sm:static sm:mx-0 sm:px-0">
+      <div className="shrink-0">
         <form
-          className="composer-card flex items-end gap-1.5"
+          className="flex items-end gap-2 border-t border-line pt-4"
           aria-busy={busy}
           onSubmit={(e) => { e.preventDefault(); send(input) }}
         >

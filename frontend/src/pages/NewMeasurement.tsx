@@ -4,7 +4,6 @@ import * as api from '../api'
 import type { MeasurementInput } from '../api'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
-import PageHeader from '../components/PageHeader'
 import FlowTabs from '../components/FlowTabs'
 
 // Поле ввода одного показателя с подсказкой нормы
@@ -60,7 +59,7 @@ function hasAnyValue(form: FormShape): boolean {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="measurement-section">
+    <section className="doc-block">
       <h2 className="text-[13px] font-medium text-ink mb-4">{title}</h2>
       {children}
     </section>
@@ -106,10 +105,12 @@ export default function NewMeasurement() {
 
   return (
     <div className="flex flex-col gap-6 stagger">
-      <PageHeader
-        title="Новый замер"
-        sub="Заполните только то, что измерили. Остальное можно пропустить — данные не обязательны."
-      />
+      <header className="pb-6 border-b border-line">
+        <h1 className="page-title">Новый замер</h1>
+        <p className="text-[13px] text-ink-soft mt-2.5 max-w-[62ch] leading-relaxed">
+          Заполните только то, что измерили. Остальное можно пропустить — данные не обязательны.
+        </p>
+      </header>
 
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex items-center gap-3 flex-wrap">
@@ -168,7 +169,7 @@ export default function NewMeasurement() {
         {error && (
           <div
             role="alert"
-            className="text-[12.5px] text-coral-dark bg-[#fbf1f0] border border-[#e8cfcc] rounded-md px-3 py-2"
+            className="text-[12.5px] text-coral-dark border-l-2 border-coral pl-3 py-1"
           >
             {error}
           </div>

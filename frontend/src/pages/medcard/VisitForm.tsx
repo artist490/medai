@@ -38,7 +38,7 @@ export default function VisitForm({ editing, defaultReason, onDone, onCancel }: 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 bg-teal-bg/40 rounded-xl p-4 border border-[#e5e7eb]">
+    <form onSubmit={submit} className="flex flex-col gap-3 bg-teal-bg/40 rounded-xl p-4 border border-[#0c4a45]">
       <div className="text-sm font-extrabold text-teal-dark">
         {editing ? `Правка приёма от ${fmtDate(editing.created_at)}` : 'Новая запись на приём'}
       </div>

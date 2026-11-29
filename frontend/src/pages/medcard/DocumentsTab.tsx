@@ -13,57 +13,33 @@ import type { DocumentItem, LabValue, OcrResult } from '../../types'
 
 // Статус показателя — тихая точка + текст (не пилюли), по ai-design правилам
 const LAB_STATUS: Record<LabValue['status'], { dot: string; text: string }> = {
-  normal: { dot: '#2e7d5b', text: 'в норме' },
-  high: { dot: '#b07a4a', text: 'выше нормы' },
-  low: { dot: '#b07a4a', text: 'ниже нормы' },
-  unknown: { dot: '#9aa8a2', text: 'норма не указана' },
+  normal: { dot: '#5fe3a1', text: 'в норме' },
+  high: { dot: '#ffce6b', text: 'выше нормы' },
+  low: { dot: '#ffce6b', text: 'ниже нормы' },
+  unknown: { dot: '#9fb0ad', text: 'норма не указана' },
 }
 
 function LabValuesTable({ lab }: { lab: { items: LabValue[]; unparsed: number } }) {
   return (
     <div className="mt-3 pl-[30px]">
-      <table className="data-table text-[13px]">
-        <thead>
-          <tr>
-            <th>Показатель</th>
-            <th className="!text-right">Значение</th>
-            <th className="hidden sm:table-cell">Норма</th>
-            <th className="hidden sm:table-cell">Статус</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lab.items.map((v) => {
-            const st = LAB_STATUS[v.status] ?? LAB_STATUS.unknown
-            return (
-              <tr key={v.key}>
-                <td className="font-medium">{v.label}</td>
-                <td className="!text-right tabular-nums">
-                  {v.value}{v.unit ? ` ${v.unit}` : ''}
-                </td>
-                <td className="hidden sm:table-cell text-ink-soft tabular-nums">{v.norm_text || '—'}</td>
-                <td className="hidden sm:table-cell">
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft">
-                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.dot }} aria-hidden />
-                    {st.text}
-                  </span>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      {/* Мобильный статус под значением: колонки статуса/нормы скрыты на узких экранах */}
-      <div className="sm:hidden mt-1 flex flex-col gap-0.5">
-        {lab.items.map((v) => {
-          const st = LAB_STATUS[v.status] ?? LAB_STATUS.unknown
-          return (
-            <span key={v.key} className="text-[11.5px] text-ink-soft inline-flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.dot }} aria-hidden />
-              {v.label} — {st.text}
+      {lab.items.map((v) => {
+        const st = LAB_STATUS[v.status] ?? LAB_STATUS.unknown
+        return (
+          <div key={v.key} className="flex items-baseline gap-3 border-t border-line-soft py-2 text-[13px]">
+            <span className="min-w-0 flex-1 font-medium text-ink truncate">{v.label}</span>
+            <span className="tabular-nums text-ink shrink-0">
+              {v.value}{v.unit ? ` ${v.unit}` : ''}
             </span>
-          )
-        })}
-      </div>
+            <span className="hidden sm:block text-[11.5px] text-ink-soft tabular-nums w-[104px] text-right shrink-0">
+              {v.norm_text || '—'}
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-ink-soft w-[118px] shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.dot }} aria-hidden />
+              {st.text}
+            </span>
+          </div>
+        )
+      })}
       {lab.unparsed > 0 && (
         <p className="flip-hint mt-2">Не распознано строк: {lab.unparsed}. Показатели берутся
           из распознанного текста как есть — цифры OCR не исправляются.</p>
@@ -225,8 +201,8 @@ export default function DocumentsTab() {
   return (
     <div className="flex flex-col gap-4">
       <form onSubmit={(e) => { e.preventDefault(); upload() }}
-            className="bg-white rounded-xl p-5 border border-[#e4ebe9] flex flex-col gap-3">
-        <div className="text-sm font-bold text-[#1b2622]">Загрузить результат исследования</div>
+            className="doc-block flex flex-col gap-3">
+        <h2 className="text-[15px] font-medium text-ink">Загрузить результат исследования</h2>
         <input
           type="file"
           accept=".pdf,.png,.jpg,.jpeg,.webp"
@@ -254,9 +230,9 @@ export default function DocumentsTab() {
       </form>
 
       {ocrDocId !== null && ocr && (ocr.status !== 'disabled' || !ocr.enabled) && (
-        <section className="bg-white rounded-xl p-5 border border-[#e4ebe9]" aria-live="polite">
+        <section className="doc-block" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-bold">Серверное распознавание</h3>
+            <h3 className="text-[15px] font-medium text-ink">Серверное распознавание</h3>
             <button className="btn btn-ghost btn-sm" onClick={() => { setOcrDocId(null); setOcr(null) }}>Закрыть</button>
           </div>
           {!ocr.enabled ? (
@@ -303,7 +279,7 @@ export default function DocumentsTab() {
       ) : docs.length === 0 ? (
         <div className="grid place-items-center py-8 text-center">
           <EmptyArt className="mx-auto mb-2" />
-          <p className="text-base font-bold text-[#1b2622]">Документов пока нет</p>
+          <p className="text-[13.5px] font-medium text-ink">Документов пока нет</p>
           <p className="text-sm text-ink-soft max-w-sm mt-1">
             Загрузите первый результат исследования — он всегда под рукой в медкарте
             и виден врачу вашего филиала на приёме.
@@ -313,10 +289,10 @@ export default function DocumentsTab() {
         groupedDocs(docs).map((group) => (
           <section key={group.key}>
             <div className="flex items-center gap-2 mb-1 mt-2">
-              <h3 className="text-sm font-extrabold text-teal-dark">{group.label}</h3>
-              <span className="text-xs font-semibold text-ink-soft">· {group.docs.length}</span>
+              <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-teal">{group.label}</h3>
+              <span className="text-[12px] text-ink-soft tabular-nums">{group.docs.length}</span>
             </div>
-            <div className="divide-y divide-[#eef4f3]">
+            <div className="divide-y divide-[#0c4a45]">
               {group.docs.map((d) => (
                 <div key={d.id} className="py-3">
                 <div className="flex items-center gap-3">
@@ -342,7 +318,7 @@ export default function DocumentsTab() {
                             <option key={c.key} value={c.key}>{c.label}</option>
                           ))}
                         </select>
-                        <button className="btn btn-teal btn-sm" disabled={editBusy || !editing.title.trim()}
+                        <button className="btn btn-on btn-sm" disabled={editBusy || !editing.title.trim()}
                                 onClick={saveEdit}>
                           {editBusy ? 'Сохраняем…' : 'Сохранить'}
                         </button>
@@ -353,7 +329,7 @@ export default function DocumentsTab() {
                   ) : (
                     <>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-[#1b2622] truncate">{d.title}</div>
+                        <div className="text-[13.5px] font-medium text-ink truncate">{d.title}</div>
                         <div className="text-xs text-ink-soft">
                           {fmtSize(d.size)} · {d.uploaded_at.slice(0, 16).replace('T', ' ')}
                         </div>

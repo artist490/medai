@@ -29,9 +29,9 @@ const SYSTEMS: SystemDef[] = [
 ]
 
 const STATUS_META: Record<Status, { label: string; color: string; badge: string }> = {
-  ok: { label: 'Норма', color: '#0b5c58', badge: 'badge-green' },
-  warn: { label: 'Внимание', color: '#a8760a', badge: 'badge-gold' },
-  alarm: { label: 'Тревога', color: '#a4231d', badge: 'badge-red' },
+  ok: { label: 'Норма', color: '#4fd8ca', badge: 'badge-green' },
+  warn: { label: 'Внимание', color: '#ffce6b', badge: 'badge-gold' },
+  alarm: { label: 'Тревога', color: '#ff7a70', badge: 'badge-red' },
 }
 
 const SEVERITY: Record<Status, number> = { alarm: 3, warn: 2, ok: 1 }
@@ -105,9 +105,9 @@ export default function RiskSystems({ items, survey, alarmKeys, onBook }: {
   const hasData = risks.some((r) => r.status !== null)
 
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[14px] font-medium text-ink">Риск по системам организма</h2>
+        <h2 className="text-[15px] font-medium text-ink">Риск по системам организма</h2>
         <span className="text-[11.5px] text-ink-soft">
           {hasData ? 'по последним замерам и анкете' : 'появится после замеров или опросника'}
         </span>

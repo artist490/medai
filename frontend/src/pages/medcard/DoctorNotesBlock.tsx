@@ -26,9 +26,9 @@ export default function DoctorNotesBlock() {
   if (!notes || notes.length === 0) return null
 
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 className="text-[14px] font-medium text-ink">Заметки врача</h2>
+        <h2 className="text-[15px] font-medium text-ink">Заметки врача</h2>
         <span className="text-[11.5px] text-ink-soft">· {notes.length}</span>
       </div>
       <div className="flex flex-col gap-2">

@@ -1,6 +1,8 @@
-// Правая колонка страниц входа и регистрации: спокойная справка о том,
-// что даёт кабинет. Без иллюстраций и градиентов — текст и линии.
+// Правая колонка страниц входа и регистрации: спокойная справка о кабинете
+// и молекулярная «спектральная сеть» — единственная иллюстрация в интерфейсе.
 import { Icon } from './Icon'
+import SpectralNetwork from './art/SpectralNetwork'
+import ArtSlot from './art/ArtSlot'
 import { brand } from '../brand'
 
 const POINTS = [
@@ -13,10 +15,7 @@ export default function AuthAside() {
   return (
     <aside className="auth-aside">
       <div>
-        <p className="text-[11px] uppercase tracking-[0.08em] text-ink-soft font-medium">
-          Личный кабинет
-        </p>
-        <h2 className="auth-aside-title mt-3">
+        <h2 className="auth-aside-title">
           Показатели, которые видно в динамике
         </h2>
         <ul className="auth-aside-list mt-8">
@@ -28,6 +27,10 @@ export default function AuthAside() {
           ))}
         </ul>
       </div>
+
+      <ArtSlot slot="auth-network" className="mx-auto w-full max-w-[300px]">
+        <SpectralNetwork />
+      </ArtSlot>
 
       <div className="auth-aside-foot">
         <p>

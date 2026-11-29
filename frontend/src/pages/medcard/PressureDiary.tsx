@@ -14,10 +14,10 @@ export default function PressureDiary({ items }: { items: Measurement[] }) {
     return <p className="text-sm text-ink-soft font-semibold mt-2">Замеров давления пока нет</p>
   }
   return (
-    <div className="mt-2 divide-y divide-[#eef4f3]">
+    <div className="mt-2 divide-y divide-[#0c4a45]">
       {list.map(([day, ms]) => (
         <div key={day} className="py-2.5 grid sm:grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 items-baseline">
-          <div className="text-sm font-bold text-[#1b2622]">
+          <div className="text-[13.5px] font-medium text-ink">
             {day.slice(8, 10)}.{day.slice(5, 7)}
           </div>
           <div className="flex flex-col gap-1">
@@ -26,7 +26,7 @@ export default function PressureDiary({ items }: { items: Measurement[] }) {
                 <span className="text-xs font-bold text-ink-soft w-14">
                   {m.period === 'evening' ? 'вечер' : m.period === 'morning' ? 'утро' : ''}
                 </span>
-                <span className="font-bold text-[#1b2622] tabular-nums">{m.systolic}/{m.diastolic}</span>
+                <span className="font-medium text-ink tabular-nums">{m.systolic}/{m.diastolic}</span>
                 <span className="text-ink-soft text-xs">пульс {m.pulse ?? '—'}</span>
               </div>
             ))}

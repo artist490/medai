@@ -22,7 +22,7 @@ function Option({ href, onClick, icon, title, note }: {
       <Icon name="chevron" size={13} className="ml-auto text-ink-soft shrink-0" />
     </>
   )
-  const cls = 'flex items-start gap-3 border border-line rounded-md px-3.5 py-3 hover:border-[#c4ccc8] transition-quick w-full text-left'
+  const cls = 'flex items-start gap-3 border border-line rounded-md px-3.5 py-3 hover:border-[#17635c] transition-quick w-full text-left'
   return href
     ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
     : <button onClick={onClick} className={cls}>{inner}</button>
@@ -39,7 +39,7 @@ export default function BookingMenu({ reason, onAppBooking, onClose }: {
   const telHref = `tel:${phone.replace(/[^+\d]/g, '')}`
 
   return (
-    <div className="panel flex flex-col gap-3">
+    <div className="doc-block flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-[13.5px] font-medium text-ink">Записаться: {reason}</div>

@@ -8,7 +8,6 @@ import type { RiskLevel } from '../types'
 import { brand } from '../brand'
 import { useAuth } from '../auth'
 import AvatarPatient from '../components/AvatarPatient'
-import PageHeader from '../components/PageHeader'
 import { SkeletonRows } from '../components/Skeleton'
 
 const riskBadge: Record<RiskLevel, string> = {
@@ -41,16 +40,16 @@ function AttentionCard({ p }: { p: PatientRow }) {
   return (
     <Link
       to={`/patients/${p.id}`}
-      className="flip-card flip-card--danger block hover:bg-[#fafbfa] transition-quick"
+      className="block border-t border-line pt-4 hover:opacity-90 transition-quick"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink flex items-center gap-2">
-          <Icon name="warning" size={15} className="text-coral-dark" />
+        <span className="list-row-title text-[13.5px] font-medium text-ink flex items-center gap-2 min-w-0 truncate">
+          <span className="w-1.5 h-1.5 rounded-full bg-coral shrink-0" aria-hidden />
           {p.name || p.email}
         </span>
-        <span className="badge badge-red">тревога</span>
+        <Icon name="chevron" size={13} className="text-ink-soft shrink-0" />
       </div>
-      <p className="text-[12.5px] leading-relaxed text-ink-soft mt-2">
+      <p className="text-[12.5px] leading-relaxed text-ink-soft mt-1.5">
         {(p.survey_alarms ?? 0) > 0
           ? `Опросник: ${p.survey_alarms} ${p.survey_alarms === 1 ? 'тревожный пункт' : 'тревожных пункта'}. `
           : `Последний замер ${shortDate(p.last_measurement_at)} — риск «Тревога». `}
@@ -104,16 +103,41 @@ export default function DoctorPatients() {
     URL.revokeObjectURL(a.href)
   }
 
+  const attentionCount = items.filter((p) => p.requires_attention).length
+
   return (
-    <div className="flex flex-col gap-6 stagger">
-      <PageHeader
-        eyebrow={user?.branch ? `Филиал · ${user.branch.city}` : undefined}
-        title="Пациенты клиники"
-        sub="Сверху — те, кому нужен разбор. Остальные отсортированы по последнему замеру."
-        actions={<button className="btn btn-ghost btn-sm" onClick={downloadCsv}>
-          <Icon name="download" size={14} /> CSV
-        </button>}
-      />
+    <div className="flex flex-col gap-12 page-enter">
+      <h1 className="stat-label">
+        {user?.branch ? `${user.branch.city} · пациенты клиники` : 'Пациенты клиники'}
+      </h1>
+
+      {/* Доминанта: сколько человек ждут разбора */}
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <span className="stat-label">Требуют разбора</span>
+          <span className="text-[11.5px] text-ink-soft tabular-nums">
+            всего {items.length}
+          </span>
+        </div>
+        <div className="mt-5 flex flex-wrap items-end gap-x-7 gap-y-4">
+          <span className={`display-hero ${attentionCount > 0 ? 'text-coral' : ''}`}>
+            {attentionCount}
+          </span>
+          <div className="pb-2 max-w-[46ch]">
+            <p className="text-[13px] text-ink-soft leading-relaxed">
+              {attentionCount > 0
+                ? 'Красные замеры, тревожные пункты опросника или непрочитанные сигналы. Дальше — все пациенты по последнему замеру.'
+                : 'Красных замеров и тревожных пунктов нет. Дальше — все пациенты по последнему замеру.'}
+            </p>
+          </div>
+        </div>
+        <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-3 text-[12.5px]">
+          <button className="quiet-link" onClick={downloadCsv}>
+            <Icon name="download" size={13} /> Выгрузить CSV
+          </button>
+          {query && <span className="text-ink-soft">поиск: «{query}»</span>}
+        </div>
+      </section>
 
       {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
 
@@ -123,104 +147,78 @@ export default function DoctorPatients() {
         <>
           {attention.length > 0 && (
             <section>
-              <h2 className="text-[13px] uppercase tracking-[0.06em] text-ink-soft font-medium mb-3">
-                Требуют внимания · {attention.length}
+              <h2 className="stat-label">
+                Требуют внимания
+                <span className="text-ink-soft font-normal"> · {attention.length}</span>
               </h2>
-              <div className="grid md:grid-cols-2 gap-3">
+              <div className="mt-4 grid md:grid-cols-2 gap-x-10 gap-y-5">
                 {attention.map((p) => <AttentionCard key={p.id} p={p} />)}
               </div>
             </section>
           )}
 
-          <section className="panel">
-            <div className="flex items-center justify-between gap-3 mb-1">
-              <h2 className="text-[14px] font-medium text-ink">
-                Все пациенты
-                {others.length > 0 && <span className="text-ink-soft font-normal"> · {others.length}</span>}
-              </h2>
-              {query && <span className="text-[12px] text-ink-soft">поиск: «{query}»</span>}
-            </div>
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Пациент</th>
-                    <th>Возраст</th>
-                    <th>Последний замер</th>
-                    <th>Статус</th>
-                    <th>Замеры</th>
-                    <th className="!text-right">Разбор</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {/* «Никого не найдено» — только когда после фильтра пусты оба списка */}
-                  {others.length === 0 && attention.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="text-center text-[13px] text-ink-soft py-8">
-                        {query
-                          ? `Никого не найдено по «${query}»`
-                          : 'Пациентов пока нет — они появятся после регистрации'}
-                      </td>
-                    </tr>
-                  )}
-                  {others.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <div className="flex items-center gap-3">
-                          <PatientAvatar p={p} />
-                          <div className="min-w-0">
-                            <div className="font-medium">{p.name || '(без имени)'}</div>
-                            <div className="text-[12px] text-ink-soft">{p.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="tabular-nums">{p.age ?? '—'}</td>
-                      <td>
-                        <div className="tabular-nums">{shortDate(p.last_measurement_at)}</div>
-                        <div className="text-[12px] text-ink-soft">всего: {p.total}</div>
-                      </td>
-                      <td>
-                        <div className="flex flex-col gap-1.5 items-start">
-                          {p.last_risk ? (
-                            <span className={`${riskBadge[p.last_risk]} badge`}>{riskLabels[p.last_risk]}</span>
-                          ) : <span className="text-ink-soft">—</span>}
-                          {(p.unread_signals ?? 0) > 0 && (
-                            <span className="flex items-center gap-1.5 text-[12px] text-coral-dark">
-                              <span className="w-1.5 h-1.5 rounded-full bg-coral" aria-hidden />
-                              {p.unread_signals} новых сигналов
-                            </span>
-                          )}
-                          {(p.survey_alarms ?? 0) > 0 && (
-                            <span className="badge badge-red">опросник: {p.survey_alarms}</span>
-                          )}
-                          {(p.planned_visits ?? 0) > 0 && (
-                            <span className="badge badge-teal">
-                              приём {p.planned_visits === 1 ? 'запланирован' : `× ${p.planned_visits}`}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="text-[12px] text-ink-soft whitespace-nowrap tabular-nums">
-                        <span className="mr-3 inline-flex items-center gap-1"><Icon name="check" size={11} />{p.counts.green}</span>
-                        <span className="mr-3 inline-flex items-center gap-1"><Icon name="warning" size={11} />{p.counts.yellow}</span>
-                        <span className="inline-flex items-center gap-1"><Icon name="alarm" size={11} />{p.counts.red}</span>
-                      </td>
-                      <td className="!text-right">
-                        <Link
-                          to={`/patients/${p.id}`}
-                          className="text-[12.5px] text-teal-dark hover:underline underline-offset-2 whitespace-nowrap"
-                        >
-                          Открыть
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {/* Список пациентов: записи документа, одна метрика на строку */}
+          <section>
+            <h2 className="stat-label">
+              Все пациенты
+              {others.length > 0 && <span className="text-ink-soft font-normal"> · {others.length}</span>}
+            </h2>
+
+            {others.length === 0 && attention.length === 0 ? (
+              <p className="text-[13px] text-ink-soft mt-4">
+                {query
+                  ? `Никого не найдено по «${query}»`
+                  : 'Пациентов пока нет — они появятся после регистрации'}
+              </p>
+            ) : (
+              <div className="mt-2">
+                {others.map((p) => (
+                  <Link key={p.id} to={`/patients/${p.id}`} className="list-row">
+                    <PatientAvatar p={p} />
+                    <span className="min-w-0 flex-1">
+                      <span className="list-row-title block text-[13.5px] font-medium text-ink truncate">
+                        {p.name || '(без имени)'}
+                      </span>
+                      <span className="block text-[12px] text-ink-soft truncate">{p.email}</span>
+                    </span>
+
+                    {/* Статус — точка и слово, детали — тихой строкой */}
+                    <span className="hidden sm:flex items-center gap-4 shrink-0">
+                      {p.last_risk ? (
+                        <span className={`${riskBadge[p.last_risk]} badge`}>{riskLabels[p.last_risk]}</span>
+                      ) : (
+                        <span className="text-[12px] text-ink-soft">нет замеров</span>
+                      )}
+                      {(p.unread_signals ?? 0) > 0 && (
+                        <span className="flex items-center gap-1.5 text-[12px] text-coral">
+                          <span className="w-1.5 h-1.5 rounded-full bg-coral" aria-hidden />
+                          {p.unread_signals}
+                        </span>
+                      )}
+                      {(p.survey_alarms ?? 0) > 0 && (
+                        <span className="text-[12px] text-coral">опросник {p.survey_alarms}</span>
+                      )}
+                      {(p.planned_visits ?? 0) > 0 && (
+                        <span className="text-[12px] text-teal">
+                          приём {p.planned_visits === 1 ? '' : `× ${p.planned_visits}`}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="text-[11.5px] text-ink-soft tabular-nums w-[92px] text-right shrink-0 hidden md:block">
+                      {shortDate(p.last_measurement_at)}
+                    </span>
+                    <span className="text-[11.5px] text-ink-soft tabular-nums w-[54px] text-right shrink-0 hidden md:block">
+                      {p.total} зам.
+                    </span>
+                    <Icon name="chevron" size={13} className="text-ink-soft shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
 
-          <p className="text-[11.5px] text-ink-soft">
+          <p className="text-[11.5px] text-ink-soft border-t border-line pt-5">
             Данные пациентов конфиденциальны — доступ есть только у врачей {brand.name}.
           </p>
         </>

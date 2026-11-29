@@ -7,7 +7,6 @@ import { useAuth } from '../auth'
 import * as api from '../api'
 import { Icon } from '../components/Icon'
 import BranchMap from '../components/BranchMap'
-import PageHeader from '../components/PageHeader'
 import type { Branch, User } from '../types'
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
@@ -26,7 +25,7 @@ function BigValue({ value, unit }: { value: number | string | null; unit: string
   }
   return (
     <>
-      <span className="text-[32px] font-semibold tabular-nums leading-none tracking-[-0.02em]">{value}</span>
+      <span className="text-[32px] font-medium tabular-nums leading-none tracking-[-0.03em] text-lavender">{value}</span>
       <span className="text-[12px] text-ink-soft">{unit}</span>
     </>
   )
@@ -91,9 +90,9 @@ function SecuritySection({ user, onEmailChanged }: {
   }
 
   return (
-    <section className="panel">
+    <section className="doc-block">
       <div className="flex items-baseline justify-between gap-3 mb-1">
-        <h2 className="text-[14px] font-medium text-ink">Безопасность</h2>
+        <h2 className="text-[15px] font-medium text-ink">Безопасность</h2>
         <p className="text-[11.5px] text-ink-soft">Вход в аккаунт</p>
       </div>
 
@@ -122,7 +121,7 @@ function SecuritySection({ user, onEmailChanged }: {
             {pwMsg.text}
           </div>
         )}
-        <button className="btn btn-gold w-fit" disabled={pwBusy}>
+        <button className="btn btn-ghost w-fit" disabled={pwBusy}>
           {pwBusy ? 'Сохраняем…' : 'Сменить пароль'}
         </button>
       </form>
@@ -288,18 +287,19 @@ export default function Profile() {
 
   return (
     <div className="flex flex-col gap-6 pb-2 stagger">
-      <PageHeader
-        eyebrow="Личные данные и филиал"
-        title="Профиль"
-        sub="Нормы показателей и ИМТ считаются по этим данным. Видны только вам и врачу вашего филиала."
-      />
+      <header className="pb-6 border-b border-line">
+        <h1 className="page-title">Профиль</h1>
+        <p className="text-[13px] text-ink-soft mt-2.5 max-w-[62ch] leading-relaxed">
+          Нормы показателей и ИМТ считаются по этим данным. Видны только вам и врачу вашего филиала.
+        </p>
+      </header>
 
       {/* Идентичность: строка, а не цветная панель */}
       <section className="flex flex-wrap items-center gap-x-8 gap-y-4 pb-5 border-b border-line">
         <div className="flex items-center gap-3 min-w-0">
           <span
-            className="w-11 h-11 rounded-full grid place-items-center text-[15px] font-semibold shrink-0"
-            style={{ background: '#edf2f0', color: 'var(--color-teal-deep)' }}
+            className="w-11 h-11 rounded-full grid place-items-center text-[13px] font-medium shrink-0 text-lavender"
+            style={{ background: '#003734', boxShadow: 'inset 0 0 0 1px #0c4a45' }}
             aria-hidden
           >
             {initials(displayName || user?.email || '')}
@@ -317,7 +317,7 @@ export default function Profile() {
             </span>
             <span className="text-[11.5px] text-ink-soft tabular-nums">{pct}%</span>
           </div>
-          <div className="mt-1.5 h-1 rounded-full bg-[#eceeec] overflow-hidden">
+          <div className="mt-1.5 h-1 rounded-full bg-[#0c4a45] overflow-hidden">
             <div
               className="h-full rounded-full bg-teal-dark"
               style={{ width: `${pct}%`, transition: 'width .4s cubic-bezier(.22,1,.36,1)' }}
@@ -328,9 +328,9 @@ export default function Profile() {
 
       <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
         {/* Личное */}
-        <section className="panel">
+        <section className="doc-block">
           <div className="flex items-baseline justify-between gap-3 mb-5">
-            <h2 className="text-[14px] font-medium text-ink">Личное</h2>
+            <h2 className="text-[15px] font-medium text-ink">Личное</h2>
             <p className="text-[11.5px] text-ink-soft">Видно вам и врачу филиала</p>
           </div>
 
@@ -387,7 +387,7 @@ export default function Profile() {
 
             <div>
               <span className="flip-label">Пол</span>
-              <div className="grid grid-cols-2 rounded-md border border-[#d9dedb] p-0.5" role="radiogroup" aria-label="Пол">
+              <div className="grid grid-cols-2 rounded-md border border-[#0c4a45] p-0.5" role="radiogroup" aria-label="Пол">
                 {(['male', 'female'] as const).map((value) => (
                   <button
                     key={value}
@@ -397,7 +397,7 @@ export default function Profile() {
                     onClick={() => setSex(value)}
                     className={`rounded py-2 text-[13px] transition-quick ${
                       sex === value
-                        ? 'bg-[#eef2f0] text-ink font-medium'
+                        ? 'bg-[#004440] text-ink font-medium'
                         : 'text-ink-soft hover:text-ink'
                     }`}
                   >
@@ -419,20 +419,20 @@ export default function Profile() {
                 <button
                   type="button"
                   aria-label="Уменьшить возраст"
-                  className="w-8 h-8 rounded border border-[#d9dedb] bg-white text-[15px] leading-none text-ink hover:bg-[#f6f8f7] transition-quick"
+                  className="w-8 h-8 rounded border border-[#0c4a45] bg-kelp text-[15px] leading-none text-ink hover:bg-[#004440] transition-quick"
                   onClick={() => setAge((v) => clamp((v || 35) - 1, 1, 120))}
                 >
                   −
                 </button>
                 <input
                   type="range" min={1} max={120} value={age || 1} aria-label="Возраст"
-                  className="flex-1 accent-teal-dark"
+                  className="flex-1"
                   onChange={(e) => setAge(Number(e.target.value))}
                 />
                 <button
                   type="button"
                   aria-label="Увеличить возраст"
-                  className="w-8 h-8 rounded border border-[#d9dedb] bg-white text-[15px] leading-none text-ink hover:bg-[#f6f8f7] transition-quick"
+                  className="w-8 h-8 rounded border border-[#0c4a45] bg-kelp text-[15px] leading-none text-ink hover:bg-[#004440] transition-quick"
                   onClick={() => setAge((v) => clamp((v || 35) + 1, 1, 120))}
                 >
                   +
@@ -443,9 +443,9 @@ export default function Profile() {
         </section>
 
         {/* Рост и вес */}
-        <section className="panel">
+        <section className="doc-block">
           <div className="flex items-baseline justify-between gap-3 mb-5">
-            <h2 className="text-[14px] font-medium text-ink">Рост и вес</h2>
+            <h2 className="text-[15px] font-medium text-ink">Рост и вес</h2>
             <p className="text-[11.5px] text-ink-soft">Для расчёта ИМТ</p>
           </div>
 
@@ -472,7 +472,7 @@ export default function Profile() {
                 <span
                   key={i}
                   className={`flex-1 transition-colors duration-200 ${i % 5 === 0 ? 'h-6' : 'h-3'} ${
-                    height > 0 && i < Math.round(share * 40) ? 'bg-teal-dark' : 'bg-[#e3e6e3]'
+                    height > 0 && i < Math.round(share * 40) ? 'bg-teal-dark' : 'bg-[#0c4a45]'
                   }`}
                 />
               )
@@ -487,20 +487,20 @@ export default function Profile() {
             <button
               type="button"
               aria-label="Уменьшить рост"
-              className="w-8 h-8 rounded border border-[#d9dedb] bg-white text-[15px] leading-none text-ink hover:bg-[#f6f8f7] transition-quick"
+              className="w-8 h-8 rounded border border-[#0c4a45] bg-kelp text-[15px] leading-none text-ink hover:bg-[#004440] transition-quick"
               onClick={() => setHeight((v) => clamp((v || 165) - 1, 50, 250))}
             >
               −
             </button>
             <input
               type="range" min={50} max={250} value={height || 165} aria-label="Рост, см"
-              className="flex-1 accent-teal-dark"
+              className="flex-1"
               onChange={(e) => setHeight(Number(e.target.value))}
             />
             <button
               type="button"
               aria-label="Увеличить рост"
-              className="w-8 h-8 rounded border border-[#d9dedb] bg-white text-[15px] leading-none text-ink hover:bg-[#f6f8f7] transition-quick"
+              className="w-8 h-8 rounded border border-[#0c4a45] bg-kelp text-[15px] leading-none text-ink hover:bg-[#004440] transition-quick"
               onClick={() => setHeight((v) => clamp((v || 165) + 1, 50, 250))}
             >
               +
@@ -511,9 +511,9 @@ export default function Profile() {
       </div>
 
       {/* ИМТ */}
-      <section className="panel">
+      <section className="doc-block">
         <div className="flex items-baseline justify-between gap-3 mb-4">
-          <h2 className="text-[14px] font-medium text-ink">Индекс массы тела</h2>
+          <h2 className="text-[15px] font-medium text-ink">Индекс массы тела</h2>
           <p className="text-[11.5px] text-ink-soft">По росту и последнему весу</p>
         </div>
 
@@ -521,7 +521,7 @@ export default function Profile() {
           <>
             <div className="flex flex-wrap justify-between items-end gap-6">
               <div>
-                <div className="text-[38px] font-semibold tabular-nums leading-none tracking-[-0.03em]">
+                <div className="text-[38px] font-medium tabular-nums leading-none tracking-[-0.035em] text-lavender">
                   {bmi.toFixed(1)}
                 </div>
                 <span className={`badge mt-2 ${status.warn ? 'badge-gold' : 'badge-green'}`}>
@@ -531,13 +531,15 @@ export default function Profile() {
               <p className="text-[13px] text-ink-soft max-w-[42ch] leading-relaxed">{status.note}</p>
             </div>
 
+            {/* Шкала ИМТ: kelp-полоса с подсвеченным коридором нормы */}
             <div className="mt-6 relative" aria-hidden>
+              <div className="h-1.5 rounded-full bg-line-soft" />
               <div
-                className="h-1.5 rounded-full"
-                style={{ background: 'linear-gradient(90deg,#9fb6c6 0%,#7fb3a8 30%,#7fb3a8 52%,#c9a26a 72%,#b07a4a 100%)' }}
+                className="absolute top-0 h-1.5 rounded-full bg-teal/45"
+                style={{ left: `${((18.5 - 16) / 19) * 100}%`, width: `${((24.9 - 18.5) / 19) * 100}%` }}
               />
               <span
-                className="absolute -top-1 w-3.5 h-3.5 rounded-full bg-white border-2 border-ink transition-[left] duration-500"
+                className="absolute -top-[5px] w-4 h-4 rounded-full bg-lavender border-2 border-deep transition-[left] duration-500"
                 style={{ left: `${clamp((bmi - 16) / 19, 0, 1) * 100}%`, transform: 'translateX(-50%)' }}
               />
             </div>
@@ -553,9 +555,9 @@ export default function Profile() {
       </section>
 
       {/* Филиал */}
-      <section className="panel">
+      <section className="doc-block">
         <div className="flex items-baseline justify-between gap-3 mb-4">
-          <h2 className="text-[14px] font-medium text-ink">Филиал</h2>
+          <h2 className="text-[15px] font-medium text-ink">Филиал</h2>
           <p className="text-[11.5px] text-ink-soft">Для записи и результатов</p>
         </div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-stretch">
@@ -568,20 +570,20 @@ export default function Profile() {
                   lon={CITY_COORDS[branchCity][1]}
                   city={branchCity}
                 />
-                <span className="absolute right-3 top-3 z-[900] bg-white/95 border border-line text-ink text-[11.5px] px-2.5 py-1 rounded">
+                <span className="absolute right-3 top-3 z-[900] bg-deep/95 border border-line text-ink text-[11.5px] px-2.5 py-1 rounded">
                   {branchCity}
                 </span>
                 <a
                   href={`https://yandex.ru/maps/?pt=${CITY_COORDS[branchCity][1]},${CITY_COORDS[branchCity][0]}&z=15`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="absolute right-3 top-[42px] z-[900] bg-white/95 text-teal-dark text-[11.5px] px-2.5 py-1 rounded border border-line hover:bg-[#f6f8f7] transition-quick"
+                  className="absolute right-3 top-[42px] z-[900] bg-deep/95 text-teal-dark text-[11.5px] px-2.5 py-1 rounded border border-line hover:bg-[#004440] transition-quick"
                 >
                   Яндекс.Карты
                 </a>
               </>
             ) : (
-              <div className="h-[260px] lg:h-[340px] grid place-items-center bg-[#f7f9f8]">
+              <div className="h-[260px] lg:h-[340px] grid place-items-center bg-[#001b1a]">
                 <p className="text-[13px] text-ink-soft px-6 text-center">
                   Выберите филиал — покажем его на карте
                 </p>
@@ -606,8 +608,8 @@ export default function Profile() {
                   disabled={user?.role !== 'patient'}
                   className={`w-full flex justify-between items-center gap-3 px-3 py-2.5 rounded-md border text-left transition-quick ${
                     on
-                      ? 'border-teal-dark bg-[#f4f8f6]'
-                      : 'border-line bg-white hover:border-[#c4ccc8]'
+                      ? 'border-teal-dark bg-[#004440]'
+                      : 'border-line bg-kelp hover:border-[#17635c]'
                   }`}
                 >
                   <span className="min-w-0">
@@ -619,7 +621,7 @@ export default function Profile() {
                   <span
                     aria-hidden
                     className={`w-3.5 h-3.5 rounded-full border shrink-0 ${
-                      on ? 'border-teal-dark bg-teal-dark' : 'border-[#c9d1cd]'
+                      on ? 'border-teal-dark bg-teal-dark' : 'border-[#17635c]'
                     }`}
                   />
                 </button>
@@ -647,7 +649,7 @@ export default function Profile() {
       {user && <SecuritySection user={user} onEmailChanged={setUser} />}
 
       {/* Панель сохранения: в потоке страницы, под картой филиала */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-line rounded-lg bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-line rounded-lg bg-kelp px-4 py-3">
         <p className="text-[12.5px] text-ink-soft">
           {error
             ? <span className="text-coral-dark">{error}</span>
