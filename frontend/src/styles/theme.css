@@ -1459,3 +1459,84 @@ input[type="number"]::-webkit-outer-spin-button {
   .bento-grid { grid-template-columns: 1fr; gap: 10px; }
   .bento-tile--hero, .bento-tile--wide, .bento-tile--promo { grid-column: span 1; }
 }
+
+
+/* ---------- Структура СберЗдоровья: иконки-сервисы, контекстная полоса,
+   мини-карточки действий, pill-бейджи, чипы-сортировка ---------- */
+
+/* Сервис в верхней шапке: иконка с подписью под ней, как в lk.sberhealth.ru */
+.svc-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  color: var(--color-ink-soft);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.svc-link:hover { color: var(--color-ink); background: rgba(0, 55, 52, 0.55); }
+.svc-link.is-active { color: var(--color-ink); background: var(--color-kelp); }
+.svc-label { font-size: 11px; font-weight: 500; letter-spacing: 0.02em; line-height: 1; }
+.svc-badge {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--color-coral);
+  color: #011d1c;
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Контекстная полоса под шапкой: действия раздела + справа контакты */
+.ctx-bar { font-size: 12.5px; }
+.ctx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-ink-soft);
+  transition: color 0.14s ease;
+}
+.ctx-link:hover { color: var(--color-ink); }
+
+/* Мини-карточка действия внутри секции (как «Дежурный терапевт» в СберЗдоровье) */
+.mini-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  background: var(--color-kelp);
+  border: none;
+  border-radius: 12px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.mini-action:hover:not(:disabled) { background: #01423e; }
+.mini-action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Pill-бейдж данных рядом с заголовком секции */
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-kelp);
+  color: var(--color-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Чип-сортировка: активный залит, остальные контурные */
+.chip-btn--on { background: var(--color-kelp); color: var(--color-ink); border-color: transparent; }

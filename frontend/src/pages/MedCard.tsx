@@ -298,11 +298,9 @@ export default function MedCard() {
 
         <div className="doc-block" id="visits-section">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-[15px] font-medium text-ink">
+            <h2 className="text-[15px] font-medium text-ink flex items-center gap-3">
               Приёмы
-              {plannedCount > 0 && (
-                <span className="text-ink-soft font-normal"> · {plannedCount} запланировано</span>
-              )}
+              {plannedCount > 0 && <span className="pill-badge">{plannedCount} запланировано</span>}
             </h2>
             {!showVisitForm && (
               <button className="quiet-link text-[12.5px]" onClick={() => { setEditing(null); setShowVisitForm(true) }}>
@@ -406,28 +404,28 @@ export default function MedCard() {
         </h2>
         <div className="mt-6 flex flex-col gap-8">
           <div className="doc-block">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className="text-[15px] font-medium text-ink">Дневник давления</h3>
-              <div className="flex flex-wrap gap-x-6 gap-y-2 text-[12.5px]">
-                {(['morning', 'evening'] as const).map((pt) => (
-                  <button key={pt} className="quiet-link" disabled={diaryBusy !== ''}
-                          onClick={async () => {
-                            setDiaryBusy(pt)
-                            setDiaryMsg(null)
-                            try {
-                              const m = await repeatLastMeasurement(pt)
-                              setItems((prev) => [m, ...prev])
-                              setDiaryMsg({ kind: 'ok', text: 'Замер добавлен' })
-                            } catch (err) {
-                              setDiaryMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось добавить замер' })
-                            } finally {
-                              setDiaryBusy('')
-                            }
-                          }}>
-                    {diaryBusy === pt ? 'Добавляем…' : (pt === 'morning' ? 'Повторить утренний' : 'Повторить вечерний')}
-                  </button>
-                ))}
-              </div>
+            <h3 className="text-[15px] font-medium text-ink">Дневник давления</h3>
+            {/* Мини-карточки-действия: повтор замера в один тап */}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(['morning', 'evening'] as const).map((pt) => (
+                <button key={pt} className="mini-action" disabled={diaryBusy !== ''}
+                        onClick={async () => {
+                          setDiaryBusy(pt)
+                          setDiaryMsg(null)
+                          try {
+                            const m = await repeatLastMeasurement(pt)
+                            setItems((prev) => [m, ...prev])
+                            setDiaryMsg({ kind: 'ok', text: 'Замер добавлен' })
+                          } catch (err) {
+                            setDiaryMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось добавить замер' })
+                          } finally {
+                            setDiaryBusy('')
+                          }
+                        }}>
+                  <Icon name="pressure" size={16} className="text-teal" />
+                  {diaryBusy === pt ? 'Добавляем…' : (pt === 'morning' ? 'Повторить утренний' : 'Повторить вечерний')}
+                </button>
+              ))}
             </div>
             {diaryMsg && (
               <div className={`text-[12.5px] mt-3 ${diaryMsg.kind === 'ok' ? 'text-[#5fe3a1]' : 'text-coral-dark'}`}>
@@ -462,8 +460,9 @@ export default function MedCard() {
 
       {/* 4. Документы */}
       <section id="sec-docs" className="scroll-mt-24 print-skip">
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line flex items-center gap-3">
           Документы
+          {docsCount !== null && <span className="pill-badge">{docsCount}</span>}
         </h2>
         <div className="mt-6">
           <DocumentsTab />

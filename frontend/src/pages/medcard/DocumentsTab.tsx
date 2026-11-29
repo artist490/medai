@@ -72,6 +72,8 @@ export default function DocumentsTab() {
   const [editing, setEditing] = useState<{ id: number; title: string; category: string } | null>(null)
   const [editBusy, setEditBusy] = useState(false)
   const [labOpenId, setLabOpenId] = useState<number | null>(null)
+  // Сортировка списка: по категориям (как на бланках) или по дате плоским списком
+  const [sortMode, setSortMode] = useState<'cats' | 'date'>('cats')
 
   useEffect(() => {
     if (ocrDocId === null || !ocr || !['pending', 'processing'].includes(ocr.status)) return
@@ -286,7 +288,20 @@ export default function DocumentsTab() {
           </p>
         </div>
       ) : (
-        groupedDocs(docs).map((group) => (
+        <>
+        {/* Чипы-сортировки: активный залит */}
+        <div className="flex gap-2">
+          <button className={`chip-btn ${sortMode === 'cats' ? 'chip-btn--on' : ''}`} onClick={() => setSortMode('cats')}>
+            По категориям
+          </button>
+          <button className={`chip-btn ${sortMode === 'date' ? 'chip-btn--on' : ''}`} onClick={() => setSortMode('date')}>
+            По дате
+          </button>
+        </div>
+        {(sortMode === 'cats'
+          ? groupedDocs(docs)
+          : [{ key: 'all', label: 'Все документы', docs: [...docs].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at)) }]
+        ).map((group) => (
           <section key={group.key}>
             <div className="flex items-center gap-2 mb-1 mt-2">
               <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-teal">{group.label}</h3>
@@ -371,6 +386,8 @@ export default function DocumentsTab() {
             </div>
           </section>
         ))
+        }
+        </>
       )}
     </div>
   )

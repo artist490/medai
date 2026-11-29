@@ -147,26 +147,25 @@ export default function Layout() {
             <span className="text-[13.5px] font-medium tracking-[-0.01em] text-ink">Спектр</span>
           </NavLink>
 
-          <nav className="hidden lg:flex items-center gap-7">
+          {/* Сервисы с подписями под иконкой — как в lk.sberhealth.ru */}
+          <nav className="hidden lg:flex items-center gap-1 ml-2 relative">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/' || item.to === '/patients'}
-                className={({ isActive }) => `topnav-link ${isActive ? 'is-active' : ''}`}
+                className={({ isActive }) => `svc-link ${isActive ? 'is-active' : ''}`}
               >
-                {item.label}
+                <Icon name={item.icon} size={18} />
+                <span className="svc-label">{item.label}</span>
                 {item.to === '/patients' && notif.unread > 0 && (
-                  <span className="ml-1.5 text-coral tabular-nums">{notif.unread}</span>
+                  <span className="svc-badge">{notif.unread > 9 ? '9+' : notif.unread}</span>
                 )}
               </NavLink>
             ))}
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            {!isDoctor && (
-              <LinkNewMeasurement />
-            )}
             <button
               className="topbar-icon"
               onClick={() => setSearchOpen((v) => !v)}
@@ -293,10 +292,10 @@ export default function Layout() {
           </div>
         </div>
 
-        {/* Поиск: раскрывается строкой под полосой, закрывается Esc */}
-        {searchOpen && (
-          <div className="border-t border-line bg-abyss">
-            <form className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 py-3" onSubmit={submitSearch}>
+        {/* Контекстная полоса: действия раздела + контакты (СберЗдоровье) */}
+        <div className="border-t border-line/60 bg-abyss">
+          {searchOpen ? (
+            <form className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 py-2.5" onSubmit={submitSearch}>
               <div className="search-row">
                 <Icon name="search" size={17} className="opacity-45" />
                 <input
@@ -310,8 +309,28 @@ export default function Layout() {
                 <button type="submit" className="btn btn-ghost btn-sm">Найти</button>
               </div>
             </form>
-          </div>
-        )}
+          ) : (
+            <div className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 h-11 flex items-center gap-6 ctx-bar">
+              <div className="hidden md:flex items-center gap-6">
+                {isDoctor ? (
+                  <>
+                    <NavLink to="/patients" className="ctx-link"><Icon name="alarm" size={14} /> Сигналы пациентов</NavLink>
+                    <NavLink to="/analytics" className="ctx-link"><Icon name="chart" size={14} /> Аналитика филиала</NavLink>
+                  </>
+                ) : (
+                  <>
+                    <NavLink to="/new" className="ctx-link"><Icon name="pressure" size={14} /> Новый замер</NavLink>
+                    <NavLink to="/medcard?tab=overview" className="ctx-link"><Icon name="calendar" size={14} /> Записаться на приём</NavLink>
+                    <NavLink to="/medcard?tab=docs" className="ctx-link"><Icon name="doc" size={14} /> Загрузить документ</NavLink>
+                  </>
+                )}
+              </div>
+              <div className="ml-auto hidden sm:flex items-center gap-5 text-ink-soft">
+                <a href={`tel:${brand.phone.replace(/[^0-9+]/g, '')}`} className="ctx-link tabular-nums">{brand.phone}</a>
+              </div>
+            </div>
+          )}
+        </div>
       </header>
 
       <main
@@ -381,16 +400,3 @@ export default function Layout() {
   )
 }
 
-// Иконка-плюс для быстрого замера: живёт в полосе, а не отдельной кнопкой-баннером
-function LinkNewMeasurement() {
-  return (
-    <NavLink
-      to="/new"
-      className="topbar-icon"
-      title="Новый замер"
-      aria-label="Новый замер"
-    >
-      <Icon name="pressure" size={18} />
-    </NavLink>
-  )
-}
