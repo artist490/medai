@@ -44,6 +44,30 @@ def _doctor(client: TestClient, email: str) -> dict:
     return _register(client, email, invite_code=code, name="Доктор")
 
 
+class TestMeasurementUrgency:
+    def test_persists_urgency_separately_from_risk(self, client, monkeypatch):
+        monkeypatch.setattr(config, "LLM_API_KEY", "")
+        patient = _register(client, "result-urgency@test.ru")
+        headers = _auth(patient)
+        cases = [
+            ({"systolic": 115, "diastolic": 75, "spo2": 89}, "red", True),
+            ({"systolic": 115, "diastolic": 75, "pulse": 135}, "red", False),
+            ({"weight_kg": 74.5}, "green", False),
+        ]
+        for values, risk, urgent in cases:
+            response = client.post("/api/measurements", headers=headers, json=values)
+            assert response.status_code == 201, response.text
+            body = response.json()
+            assert body["analysis"]["urgent"] is urgent
+            stored = client.get(f"/api/measurements/{body['id']}", headers=headers).json()
+            assert stored["analysis"]["urgent"] is urgent
+            assert stored["analysis"]["risk_level"] == risk
+            if "weight_kg" in values:
+                assert stored["analysis"]["findings"] == []
+        listed = client.get("/api/measurements", headers=headers).json()["items"]
+        assert sum(item["analysis"]["urgent"] is True for item in listed) == 1
+
+
 class TestGoals:
     def test_default_empty(self, client):
         p = _register(client, "g1@test.ru")

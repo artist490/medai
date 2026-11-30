@@ -1,42 +1,15 @@
-// Профиль: кольцо заполненности, живой ИМТ, ростомер, филиалы.
-// Формат по наброску юзера; данные — те же (updateProfile), вес приходит
-// из последнего замера (в профиле он не хранится — он в measurements).
 import { FormEvent, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import * as api from '../api'
-import { Icon } from '../components/Icon'
 import BranchMap from '../components/BranchMap'
 import type { Branch, User } from '../types'
-
-const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max)
+import '../styles/clinic-workspaces.css'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return '··'
   return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
-}
-
-// Крупное значение поля: число с единицей или тихая пометка «не указано».
-// Прочерк в 32 px читается как линия-разделитель, поэтому пустое состояние — текст.
-function BigValue({ value, unit }: { value: number | string | null; unit: string }) {
-  if (value === null || value === '' || value === 0) {
-    return <span className="text-[13px] text-ink-soft">не указано</span>
-  }
-  return (
-    <>
-      <span className="text-[32px] font-medium tabular-nums leading-none tracking-[-0.03em] text-lavender">{value}</span>
-      <span className="text-[12px] text-ink-soft">{unit}</span>
-    </>
-  )
-}
-
-// Статус ИМТ — те же пороги, что в движке правил (rules.py)
-function bmiStatus(bmi: number): { label: string; note: string; warn: boolean } {
-  if (bmi < 18.5) return { label: 'Ниже нормы', note: 'Показатель ниже нормы — стоит обсудить питание с врачом.', warn: true }
-  if (bmi < 25) return { label: 'Норма', note: 'Показатель в пределах нормы. Учитывайте его вместе с результатами замеров.', warn: false }
-  if (bmi < 30) return { label: 'Избыточный вес', note: 'Есть смысл посмотреть на профилактику вместе с врачом.', warn: true }
-  return { label: 'Ожирение', note: 'Рекомендуем обсудить план снижения веса с врачом.', warn: true }
 }
 
 // Секция «Безопасность» (Г3): смена пароля и email с подтверждением текущим
@@ -46,6 +19,7 @@ function SecuritySection({ user, onEmailChanged }: {
   onEmailChanged: (user: User) => void
 }) {
   const [curPassword, setCurPassword] = useState('')
+  const [emailPassword, setEmailPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [newEmail, setNewEmail] = useState('')
@@ -78,10 +52,11 @@ function SecuritySection({ user, onEmailChanged }: {
     setEmBusy(true)
     setEmMsg(null)
     try {
-      const updated = await api.changeEmail(curPassword, newEmail.trim())
+      const updated = await api.changeEmail(emailPassword, newEmail.trim())
       onEmailChanged(updated)
       setEmMsg({ kind: 'ok', text: 'Email обновлён' })
       setNewEmail('')
+      setEmailPassword('')
     } catch (err) {
       setEmMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось сменить email' })
     } finally {
@@ -92,8 +67,7 @@ function SecuritySection({ user, onEmailChanged }: {
   return (
     <section className="panel">
       <div className="flex items-baseline justify-between gap-3 mb-1">
-        <h2 className="text-[15px] font-medium text-ink">Безопасность</h2>
-        <p className="text-[11.5px] text-ink-soft">Вход в аккаунт</p>
+        <h2 className="clinic-section-title">Безопасность</h2>
       </div>
 
       <form onSubmit={submitPassword} className="flex flex-col gap-3 mt-4 max-w-md">
@@ -128,11 +102,11 @@ function SecuritySection({ user, onEmailChanged }: {
 
       <form onSubmit={submitEmail} className="flex flex-col gap-3 mt-6 pt-6 border-t border-line max-w-md">
         <div className="text-[13px] font-medium text-ink">Email</div>
-        <p className="text-[12px] text-ink-soft">Сейчас: {user.email}</p>
+        <p className="clinic-meta [overflow-wrap:anywhere]">Сейчас: {user.email}</p>
         <div>
           <label className="flip-label" htmlFor="sec-email-password">Текущий пароль</label>
           <input id="sec-email-password" className="flip-input" type="password" autoComplete="current-password"
-                 required value={curPassword} onChange={(e) => setCurPassword(e.target.value)} />
+                 required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} />
         </div>
         <div>
           <label className="flip-label" htmlFor="sec-email">Новый email</label>
@@ -223,30 +197,34 @@ export default function Profile() {
   const [branches, setBranches] = useState<Branch[]>([])
   const [branchId, setBranchId] = useState(user?.branch?.id ? String(user.branch.id) : '')
   const [currentPassword, setCurrentPassword] = useState('')
+  const [branchBusy, setBranchBusy] = useState(false)
+  const [branchMessage, setBranchMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [branchLoad, setBranchLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [lastWeight, setLastWeight] = useState<number | null>(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  function loadBranches() {
+    setBranchLoad('loading')
+    api.fetchBranches()
+      .then((d) => { setBranches(d.items); setBranchLoad('ready') })
+      .catch(() => setBranchLoad('error'))
+  }
+
   useEffect(() => {
-    api.fetchBranches().then((d) => setBranches(d.items)).catch(() => {})
+    loadBranches()
     // вес для ИМТ — из последнего замера (в профиле он не хранится)
     api.listMeasurements(1)
       .then((d) => setLastWeight(d.items[0]?.weight_kg ?? null))
       .catch(() => {})
   }, [])
 
-  const branchCity = branches.find((b) => String(b.id) === branchId)?.city
-  // ФИО засчитано, когда заполнены и фамилия, и имя; отчество — необязательное
-  const hasName = lastName.trim() !== '' && firstName.trim() !== ''
-  const filled = [hasName, sex, age > 0, height > 0, branchId].filter(Boolean).length
-  const pct = Math.round((filled / 5) * 100)
-  // Живое отображение ФИО; пока части не заполнены — прежнее name (легаси-аккаунты)
-  const displayName = [lastName, firstName, middleName].map((s) => s.trim()).filter(Boolean).join(' ')
-    || user?.name || ''
-
-  const bmi = lastWeight && height >= 50 ? lastWeight / (height / 100) ** 2 : null
-  const status = bmi !== null ? bmiStatus(bmi) : null
+  const branchCity = branches.find((b) => String(b.id) === branchId)?.city ?? user?.branch?.city
+  const switchingBranch = user?.role === 'patient' && branchId !== '' && Number(branchId) !== user.branch?.id
+  const displayName = user?.name || user?.email || ''
+  const bmi = lastWeight && height >= 50 && height <= 250 ? lastWeight / (height / 100) ** 2 : null
+  const bmiRef = age >= 65 ? { min: 22, max: 28, label: '22–27,9' } : { min: 18.5, max: 25, label: '18,5–24,9' }
 
   async function handleLogout() {
     if (!window.confirm('Выйти из аккаунта?')) return
@@ -256,14 +234,11 @@ export default function Profile() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (busy || branchBusy) return
     setBusy(true)
     setError('')
     setSaved(false)
     try {
-      if (user?.role === 'patient' && branchId && Number(branchId) !== user?.branch?.id) {
-        if (!currentPassword) throw new Error('Для смены филиала введите текущий пароль')
-        await api.changeBranch(Number(branchId), currentPassword)
-      }
       const updated = await api.updateProfile({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
@@ -274,9 +249,7 @@ export default function Profile() {
         height_cm: height > 0 ? height : null,
       })
       setUser(updated)
-      setCurrentPassword('')
       setSaved(true)
-      setTimeout(() => setSaved(false), 2500)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить')
     } finally {
@@ -284,14 +257,27 @@ export default function Profile() {
     }
   }
 
+  async function submitBranch(e: FormEvent) {
+    e.preventDefault()
+    if (!switchingBranch || !currentPassword || branchBusy || busy) return
+    setBranchBusy(true)
+    setBranchMessage(null)
+    try {
+      setUser(await api.changeBranch(Number(branchId), currentPassword))
+      setCurrentPassword('')
+      setBranchMessage({ kind: 'ok', text: 'Филиал изменён.' })
+    } catch (err) {
+      setBranchMessage({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось сменить филиал' })
+    } finally {
+      setBranchBusy(false)
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-6 pb-2 stagger">
+    <div className="clinic-workspace flex flex-col gap-6 pb-2 max-w-5xl">
       <header className="pb-6 border-b border-line">
         <h1 className="page-title">Профиль</h1>
-        <p className="text-[13px] text-ink-soft mt-2.5 max-w-[62ch] leading-relaxed">
-          Нормы показателей и ИМТ считаются по этим данным. Видны только вам и врачу вашего филиала.
-        </p>
+        <p className="text-[15px] text-ink-soft mt-2">Личные данные, филиал и настройки входа.</p>
       </header>
 
       {/* Идентичность: строка, а не цветная панель */}
@@ -305,35 +291,16 @@ export default function Profile() {
             {initials(displayName || user?.email || '')}
           </span>
           <div className="min-w-0">
-            <div className="text-[13.5px] font-medium text-ink truncate">{displayName || user?.email}</div>
-            <div className="text-[12px] text-ink-soft truncate">{user?.email}</div>
+            <div className="text-[13.5px] font-medium text-ink [overflow-wrap:anywhere]">{displayName || user?.email}</div>
+            <div className="text-[12px] text-ink-soft [overflow-wrap:anywhere]">{user?.name ? user.email : ''}</div>
           </div>
         </div>
 
-        <div className="flex-1 min-w-[220px]" role="img" aria-label={`Профиль заполнен на ${pct}%`}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[11.5px] text-ink-soft">
-              {pct === 100 ? 'Профиль заполнен' : 'Заполнено'}
-            </span>
-            <span className="text-[11.5px] text-ink-soft tabular-nums">{pct}%</span>
-          </div>
-          <div className="mt-1.5 h-1 rounded-full bg-[#e1ebea] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-teal-dark"
-              style={{ width: `${pct}%`, transition: 'width .4s cubic-bezier(.22,1,.36,1)' }}
-            />
-          </div>
-        </div>
       </section>
 
-      <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
-        {/* Личное */}
-        <section className="panel">
-          <div className="flex items-baseline justify-between gap-3 mb-5">
-            <h2 className="text-[15px] font-medium text-ink">Личное</h2>
-            <p className="text-[11.5px] text-ink-soft">Видно вам и врачу филиала</p>
-          </div>
-
+      <form className="panel flex flex-col gap-5" onSubmit={submit} onChange={() => setSaved(false)}>
+        <h2 className="clinic-section-title">Личные данные</h2>
+        <div className="grid gap-6 lg:grid-cols-2 items-start">
           <div className="flex flex-col gap-5">
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
@@ -382,208 +349,67 @@ export default function Profile() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
               />
-              <p className="flip-hint">Нужен филиалу, чтобы связаться по результатам. Видят только врачи вашего филиала.</p>
+              <p className="flip-hint">Контакт для связи с клиникой по результатам.</p>
             </div>
 
             <div>
-              <span className="flip-label">Пол</span>
-              <div className="grid grid-cols-2 rounded-full border border-line bg-deep p-1" role="radiogroup" aria-label="Пол">
-                {(['male', 'female'] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={sex === value}
-                    onClick={() => setSex(value)}
-                    className={`rounded-full py-2 text-[13px] transition-quick ${
-                      sex === value
-                        ? 'bg-white text-teal-deep font-bold shadow-soft'
-                        : 'text-ink-soft hover:text-ink'
-                    }`}
-                  >
-                    <span className="inline-flex items-center justify-center gap-1.5">
-                      <Icon name={value} size={13} />
-                      {value === 'male' ? 'Мужской' : 'Женский'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <span className="flip-label">Возраст</span>
-              <div className="flex items-baseline gap-1.5 min-h-[32px]">
-                <BigValue value={age > 0 ? age : null} unit="лет" />
-              </div>
-              <div className="flex items-center gap-3 mt-3">
-                <button
-                  type="button"
-                  aria-label="Уменьшить возраст"
-                  className="w-9 h-9 rounded-full border border-line bg-kelp text-[15px] leading-none text-ink hover:border-teal hover:text-teal-deep transition-quick"
-                  onClick={() => setAge((v) => clamp((v || 35) - 1, 1, 120))}
-                >
-                  −
-                </button>
-                <input
-                  type="range" min={1} max={120} value={age || 1} aria-label="Возраст"
-                  className="flex-1"
-                  onChange={(e) => setAge(Number(e.target.value))}
-                />
-                <button
-                  type="button"
-                  aria-label="Увеличить возраст"
-                  className="w-9 h-9 rounded-full border border-line bg-kelp text-[15px] leading-none text-ink hover:border-teal hover:text-teal-deep transition-quick"
-                  onClick={() => setAge((v) => clamp((v || 35) + 1, 1, 120))}
-                >
-                  +
-                </button>
-              </div>
+              <label className="flip-label" htmlFor="p-sex">Пол</label>
+              <select id="p-sex" className="flip-input" value={sex}
+                      onChange={(e) => setSex(e.target.value as typeof sex)}>
+                <option value="">Не указан</option>
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+              </select>
             </div>
           </div>
-        </section>
-
-        {/* Рост и вес */}
-        <section className="panel">
-          <div className="flex items-baseline justify-between gap-3 mb-5">
-            <h2 className="text-[15px] font-medium text-ink">Рост и вес</h2>
-            <p className="text-[11.5px] text-ink-soft">Для расчёта ИМТ</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-5">
+          <div className="flex flex-col gap-5">
             <div>
-              <span className="flip-label">Рост</span>
-              <div className="flex items-baseline gap-1.5 min-h-[32px]">
-                <BigValue value={height > 0 ? height : null} unit="см" />
-              </div>
+              <label className="flip-label" htmlFor="p-age">Возраст, лет</label>
+              <input id="p-age" type="number" min={1} max={120} className="flip-input max-w-[10rem]"
+                     aria-describedby="p-age-help" value={age || ''} onChange={(e) => setAge(Number(e.target.value))} />
+              <p id="p-age-help" className="clinic-meta mt-1.5">Возраст влияет на референсы пульса и ИМТ при оценке замеров.</p>
             </div>
             <div>
-              <span className="flip-label">Вес</span>
-              <div className="flex items-baseline gap-1.5 min-h-[32px]">
-                <BigValue value={lastWeight} unit="кг" />
-              </div>
+              <label className="flip-label" htmlFor="p-height">Рост, см</label>
+              <input id="p-height" type="number" min={50} max={250} step="any" className="flip-input max-w-[10rem]"
+                     aria-describedby="p-height-help" value={height || ''} onChange={(e) => setHeight(Number(e.target.value))} />
+              <p id="p-height-help" className="clinic-meta mt-1.5">Рост и вес из последнего замера нужны для расчёта ИМТ.</p>
             </div>
-          </div>
-
-          {/* Ростомер: шкала без «пляшущих» блоков */}
-          <div className="mt-6 h-12 relative flex items-end gap-[3px]" aria-hidden>
-            {Array.from({ length: 40 }).map((_, i) => {
-              const share = height > 0 ? (height - 50) / 200 : 0
-              return (
-                <span
-                  key={i}
-                  className={`flex-1 transition-colors duration-200 ${i % 5 === 0 ? 'h-6' : 'h-3'} ${
-                    height > 0 && i < Math.round(share * 40) ? 'bg-teal-dark' : 'bg-[#e1ebea]'
-                  }`}
-                />
-              )
-            })}
-            <span
-              className="absolute -top-1 w-px h-14 bg-ink transition-[left] duration-300"
-              style={{ left: `${height > 0 ? ((height - 50) / 200) * 100 : 0}%` }}
-            />
-          </div>
-
-          <div className="flex items-center gap-3 mt-4">
-            <button
-              type="button"
-              aria-label="Уменьшить рост"
-              className="w-9 h-9 rounded-full border border-line bg-kelp text-[15px] leading-none text-ink hover:border-teal hover:text-teal-deep transition-quick"
-              onClick={() => setHeight((v) => clamp((v || 165) - 1, 50, 250))}
-            >
-              −
-            </button>
-            <input
-              type="range" min={50} max={250} value={height || 165} aria-label="Рост, см"
-              className="flex-1"
-              onChange={(e) => setHeight(Number(e.target.value))}
-            />
-            <button
-              type="button"
-              aria-label="Увеличить рост"
-              className="w-9 h-9 rounded-full border border-line bg-kelp text-[15px] leading-none text-ink hover:border-teal hover:text-teal-deep transition-quick"
-              onClick={() => setHeight((v) => clamp((v || 165) + 1, 50, 250))}
-            >
-              +
-            </button>
-          </div>
-          <p className="flip-hint mt-3">Вес берётся из последнего замера в дневнике.</p>
-        </section>
-      </div>
-
-      {/* ИМТ */}
-      <section className="panel">
-        <div className="flex items-baseline justify-between gap-3 mb-4">
-          <h2 className="text-[15px] font-medium text-ink">Индекс массы тела</h2>
-          <p className="text-[11.5px] text-ink-soft">По росту и последнему весу</p>
-        </div>
-
-        {bmi !== null && status ? (
-          <>
-            <div className="flex flex-wrap justify-between items-end gap-6">
-              <div>
-                <div className="text-[38px] font-medium tabular-nums leading-none tracking-[-0.035em] text-lavender">
-                  {bmi.toFixed(1)}
+            <div className="border-t border-line pt-4">
+              <h3 className="text-[15px] font-medium">Индекс массы тела</h3>
+              {bmi !== null ? (
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <strong className="text-2xl tabular-nums text-ink">{bmi.toFixed(1).replace('.', ',')}</strong>
+                  <span className="clinic-meta">кг/м² · вес {lastWeight} кг</span>
+                  {age >= 18 && <p className="clinic-meta w-full">
+                    {bmi < bmiRef.min ? 'Ниже референса' : bmi >= bmiRef.max ? 'Выше референса' : 'В пределах референса'} · {bmiRef.label} кг/м²
+                  </p>}
                 </div>
-                <span className={`badge mt-2 ${status.warn ? 'badge-gold' : 'badge-green'}`}>
-                  {status.label}
-                </span>
-              </div>
-              <p className="text-[13px] text-ink-soft max-w-[42ch] leading-relaxed">{status.note}</p>
+              ) : (
+                <p className="clinic-meta mt-2">Укажите рост и добавьте вес в новый замер, если в последнем замере его нет.</p>
+              )}
             </div>
-
-            {/* Шкала ИМТ: kelp-полоса с подсвеченным коридором нормы */}
-            <div className="mt-6 relative" aria-hidden>
-              <div className="h-1.5 rounded-full bg-line-soft" />
-              <div
-                className="absolute top-0 h-1.5 rounded-full bg-teal/45"
-                style={{ left: `${((18.5 - 16) / 19) * 100}%`, width: `${((24.9 - 18.5) / 19) * 100}%` }}
-              />
-              <span
-                className="absolute -top-[5px] w-4 h-4 rounded-full bg-lavender border-2 border-deep transition-[left] duration-500"
-                style={{ left: `${clamp((bmi - 16) / 19, 0, 1) * 100}%`, transform: 'translateX(-50%)' }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] text-ink-soft mt-2 tabular-nums" aria-hidden>
-              <span>16</span><span>18.5</span><span>25</span><span>30</span><span>35+</span>
-            </div>
-          </>
-        ) : (
-          <p className="text-[13px] text-ink-soft leading-relaxed">
-            ИМТ появится, когда в дневнике будет замер с весом.
-          </p>
-        )}
-      </section>
-
-      {/* Филиал */}
-      <section className="panel">
-        <div className="flex items-baseline justify-between gap-3 mb-4">
-          <h2 className="text-[15px] font-medium text-ink">Филиал</h2>
-          <p className="text-[11.5px] text-ink-soft">Для записи и результатов</p>
+          </div>
         </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+          <button className="btn btn-primary" disabled={busy || branchBusy}>
+            {busy ? 'Сохраняем…' : 'Сохранить профиль'}
+          </button>
+          {error && <p role="alert" className="text-sm text-coral-dark">{error}</p>}
+          {saved && <p role="status" className="text-sm text-teal-dark">Профиль обновлён</p>}
+        </div>
+      </form>
+
+      <section className="panel">
+        <h2 className="clinic-section-title">Филиал</h2>
+        <p className="clinic-meta mt-2 mb-4">Текущий филиал: {user?.branch?.city ?? 'не указан'}</p>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-stretch">
           <div className="relative rounded-md overflow-hidden border border-line z-0">
             {branchCity && CITY_COORDS[branchCity] && CITY_SLUG[branchCity] ? (
-              <>
-                <BranchMap
-                  slug={CITY_SLUG[branchCity]}
-                  lat={CITY_COORDS[branchCity][0]}
-                  lon={CITY_COORDS[branchCity][1]}
-                  city={branchCity}
-                />
-                <span className="absolute right-3 top-3 z-[900] bg-deep/95 border border-line text-ink text-[11.5px] px-2.5 py-1 rounded">
-                  {branchCity}
-                </span>
-                <a
-                  href={`https://yandex.ru/maps/?pt=${CITY_COORDS[branchCity][1]},${CITY_COORDS[branchCity][0]}&z=15`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="absolute right-3 top-[42px] z-[900] bg-deep/95 text-teal-dark text-[11.5px] px-2.5 py-1 rounded border border-line hover:bg-[#e4f5f4] transition-quick"
-                >
-                  Яндекс.Карты
-                </a>
-              </>
+              <BranchMap slug={CITY_SLUG[branchCity]} lat={CITY_COORDS[branchCity][0]}
+                         lon={CITY_COORDS[branchCity][1]} city={branchCity} />
             ) : (
-              <div className="h-[260px] lg:h-[340px] grid place-items-center bg-[#e7f0f0]">
+              <div className="h-[260px] lg:h-[340px] grid place-items-center bg-[#e9eef2]">
                 <p className="text-[13px] text-ink-soft px-6 text-center">
                   Выберите филиал — покажем его на карте
                 </p>
@@ -591,76 +417,67 @@ export default function Profile() {
             )}
           </div>
 
-          <div
-            role="radiogroup"
-            aria-label="Выберите филиал"
-            className="grid gap-1.5 content-start max-h-[240px] lg:max-h-[340px] overflow-y-auto pr-1 [scrollbar-width:thin]"
-          >
-            {branches.map((b) => {
-              const on = String(b.id) === branchId
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => { if (user?.role === 'patient') setBranchId(String(b.id)) }}
-                  disabled={user?.role !== 'patient'}
-                  className={`w-full flex justify-between items-center gap-3 px-3.5 py-2.5 rounded-2xl border text-left transition-quick ${
-                    on
-                      ? 'border-teal bg-teal-bg'
-                      : 'border-line bg-kelp hover:border-teal-light'
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-medium text-ink">{b.city}</span>
-                    {CITY_ADDR[b.city] && (
-                      <span className="block text-[11.5px] text-ink-soft">{CITY_ADDR[b.city]}</span>
-                    )}
-                  </span>
-                  <span
-                    aria-hidden
-                    className={`w-3.5 h-3.5 rounded-full border shrink-0 ${
-                      on ? 'border-teal bg-teal' : 'border-[#c9dad9]'
-                    }`}
-                  />
-                </button>
-              )
-            })}
+          <div className="flex min-w-0 flex-col gap-4">
+            {branchLoad === 'loading' && <p role="status" className="clinic-meta">Загружаем филиалы…</p>}
+            {branchLoad === 'error' && (
+              <div>
+                <p role="alert" className="text-sm text-coral-dark">Не удалось загрузить филиалы.</p>
+                <button type="button" className="btn btn-ghost mt-2" onClick={loadBranches}>Повторить</button>
+              </div>
+            )}
+            {branchLoad === 'ready' && branches.length === 0 && <p className="clinic-meta">Нет доступных филиалов.</p>}
+            {branches.length > 0 && (
+              <div>
+                <label htmlFor="branch-preview" className="flip-label">Филиал на карте</label>
+                <select id="branch-preview" className="flip-input" value={branchId} disabled={branchBusy}
+                        onChange={(e) => { setBranchId(e.target.value); setBranchMessage(null); setCurrentPassword('') }}>
+                  {!branches.some((branch) => String(branch.id) === branchId) && <option value="">Выберите филиал</option>}
+                  {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.city}</option>)}
+                </select>
+              </div>
+            )}
+            {branchCity && (
+              <div className="clinic-meta">
+                <p>{CITY_ADDR[branchCity] ?? 'Адрес не указан'}</p>
+                {CITY_COORDS[branchCity] && CITY_ADDR[branchCity] && (
+                  <a href={`https://yandex.ru/maps/?rtext=~${CITY_COORDS[branchCity].join(',')}`}
+                     target="_blank" rel="noopener noreferrer" className="quiet-link mt-1">
+                    Построить маршрут в Яндекс Картах
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {user?.role === 'patient' && branchId && Number(branchId) !== user?.branch?.id && (
-          <div className="mt-4 max-w-md">
-            <label className="flip-label" htmlFor="branch-password">Текущий пароль для смены филиала</label>
-            <input
-              id="branch-password" className="flip-input" type="password" autoComplete="current-password"
-              value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-            <p className="flip-hint">Незавершённые записи на приём перенесутся в выбранный филиал.</p>
-          </div>
+        {switchingBranch && (
+          <form className="mt-5 border-t border-line pt-4 max-w-xl flex flex-col gap-3" onSubmit={submitBranch}>
+            <h3 className="text-[15px] font-medium">Смена филиала</h3>
+            <p className="clinic-meta" id="branch-help">
+              Запланированные приёмы будут закреплены за новым филиалом. Даты приёмов сохранятся.
+              Врачам прежнего филиала карточка пациента больше не будет доступна через кабинет врача.
+            </p>
+            <div>
+              <label className="flip-label" htmlFor="branch-password">Текущий пароль</label>
+              <input id="branch-password" className="flip-input max-w-xs" type="password" autoComplete="current-password"
+                     required maxLength={128} aria-describedby="branch-help" value={currentPassword}
+                     onChange={(e) => setCurrentPassword(e.target.value)} />
+            </div>
+            <button className="btn btn-ghost w-fit" disabled={branchBusy || busy || !currentPassword}>
+              {branchBusy ? 'Меняем филиал…' : `Сменить филиал на «${branchCity}»`}
+            </button>
+          </form>
         )}
-        {user?.role === 'doctor' && (
-          <p className="flip-hint mt-4">Смена филиала врача выполняется администратором клиники.</p>
+        {branchMessage && (
+          <p role={branchMessage.kind === 'err' ? 'alert' : 'status'} className={`mt-3 text-sm ${branchMessage.kind === 'err' ? 'text-coral-dark' : 'text-teal-dark'}`}>
+            {branchMessage.text}
+          </p>
         )}
+        {user?.role === 'doctor' && <p className="clinic-meta mt-4">Филиал врача меняет администратор клиники.</p>}
       </section>
 
       {/* Безопасность (Г3): пароль и email */}
       {user && <SecuritySection user={user} onEmailChanged={setUser} />}
-
-      {/* Панель сохранения: в потоке страницы, под картой филиала */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-line rounded-lg bg-kelp px-4 py-3">
-        <p className="text-[12.5px] text-ink-soft">
-          {error
-            ? <span className="text-coral-dark">{error}</span>
-            : saved
-              ? <span className="text-teal-dark inline-flex items-center gap-1.5"><Icon name="check" size={13} />Профиль обновлён</span>
-              : 'Изменения сохранятся в вашей карте'}
-        </p>
-        <button onClick={submit} disabled={busy} className="btn btn-gold min-w-[170px]">
-          {busy ? 'Сохраняем…' : saved ? 'Сохранено' : 'Сохранить профиль'}
-        </button>
-      </div>
 
       <button className="btn btn-ghost w-fit" onClick={handleLogout}>
         Выйти из аккаунта

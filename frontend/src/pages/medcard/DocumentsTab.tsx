@@ -1,392 +1,409 @@
-// Документы: загрузка, список, скачивание (F008).
-// Загрузка работает через общий request() — после фикса F001 (multipart без
-// JSON-заголовка) документы реально доходят до сервера.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../../api'
-import { uploadDocuments } from '../../api'
 import { Icon } from '../../components/Icon'
 import EmptyArt from '../../components/EmptyArt'
 import OcrText from '../../components/OcrText'
-import { Skeleton } from '../../components/Skeleton'
-import { DOC_CATEGORIES } from './shared'
-import type { DocumentItem, LabValue, OcrResult } from '../../types'
+import { SkeletonRows } from '../../components/Skeleton'
+import { DOC_CATEGORIES, fmtDate } from './shared'
+import type { DocumentItem, LabValues, LabValue, OcrResult } from '../../types'
 
-// Статус показателя — тихая точка + текст (не пилюли), по ai-design правилам
 const LAB_STATUS: Record<LabValue['status'], { dot: string; text: string }> = {
-  normal: { dot: '#17a673', text: 'в норме' },
-  high: { dot: '#e39a2e', text: 'выше нормы' },
-  low: { dot: '#e39a2e', text: 'ниже нормы' },
-  unknown: { dot: '#9fb0ad', text: 'норма не указана' },
+  normal: { dot: '#17a673', text: 'В пределах референса' },
+  high: { dot: '#e39a2e', text: 'Выше референса' },
+  low: { dot: '#e39a2e', text: 'Ниже референса' },
+  unknown: { dot: '#9fa4b0', text: 'Недостаточно данных для оценки' },
 }
 
-function LabValuesTable({ lab }: { lab: { items: LabValue[]; unparsed: number } }) {
+function LabValuesList({ lab }: { lab: LabValues }) {
   return (
-    <div className="mt-3 pl-[30px]">
-      {lab.items.map((v) => {
-        const st = LAB_STATUS[v.status] ?? LAB_STATUS.unknown
-        return (
-          <div key={v.key} className="flex items-baseline gap-3 border-t border-line-soft py-2 text-[13px]">
-            <span className="min-w-0 flex-1 font-medium text-ink truncate">{v.label}</span>
-            <span className="tabular-nums text-ink shrink-0">
-              {v.value}{v.unit ? ` ${v.unit}` : ''}
-            </span>
-            <span className="hidden sm:block text-[11.5px] text-ink-soft tabular-nums w-[104px] text-right shrink-0">
-              {v.norm_text || '—'}
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] text-ink-soft w-[118px] shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: st.dot }} aria-hidden />
-              {st.text}
-            </span>
-          </div>
-        )
-      })}
-      {lab.unparsed > 0 && (
-        <p className="flip-hint mt-2">Не распознано строк: {lab.unparsed}. Показатели берутся
-          из распознанного текста как есть — цифры OCR не исправляются.</p>
-      )}
+    <div className="mt-3 min-w-0">
+      <p className="mb-2 text-[13px] text-ink-soft">Распознано из документа. Сверьте значения и референсы с оригиналом.</p>
+      <ul className="divide-y divide-line border-t border-line">
+        {lab.items.map((v) => {
+          const status = LAB_STATUS[v.status] ?? LAB_STATUS.unknown
+          return (
+            <li key={v.key} className="grid min-w-0 gap-x-4 gap-y-1.5 py-3 text-[13px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0 wrap-anywhere font-medium text-ink">{v.label}</span>
+                <span className="min-w-0 wrap-anywhere tabular-nums text-ink">{v.value}{v.unit ? ` ${v.unit}` : ''}</span>
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-ink-soft">
+                <span className="min-w-0 wrap-anywhere tabular-nums">Референс: {v.norm_text || 'не указан'}</span>
+                <span className="inline-flex min-w-0 items-baseline gap-1.5">
+                  <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ background: status.dot }} aria-hidden />
+                  {status.text}
+                </span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {lab.unparsed > 0 && <p className="mt-2 text-[13px] text-ink-soft">Строки, которые не удалось распознать: {lab.unparsed}.</p>}
     </div>
   )
 }
 
-function groupedDocs(docs: DocumentItem[]): Array<{ key: string; label: string; docs: DocumentItem[] }> {
-  const groups = new Map<string, DocumentItem[]>()
-  for (const d of docs) {
-    const key = DOC_CATEGORIES.some((c) => c.key === d.category) ? d.category : 'other'
-    groups.set(key, [...(groups.get(key) ?? []), d])
-  }
-  return DOC_CATEGORIES
-    .filter((c) => groups.has(c.key))
-    .map((c) => ({ key: c.key, label: c.label, docs: groups.get(c.key) ?? [] }))
+function groupsFor(docs: DocumentItem[], sortMode: 'cats' | 'date') {
+  if (sortMode === 'date') return [{ key: 'all', label: 'Все документы', docs }]
+  return DOC_CATEGORIES.map(({ key, label }) => ({
+    key,
+    label,
+    docs: docs.filter((doc) => (DOC_CATEGORIES.some((category) => category.key === doc.category) ? doc.category : 'other') === key),
+  })).filter((group) => group.docs.length)
 }
 
-export default function DocumentsTab() {
+function isProcessing({ status }: OcrResult) {
+  return status === 'pending' || status === 'processing'
+}
+
+function recognitionStatus(ocr: OcrResult) {
+  switch (ocr.status) {
+    case 'ready': return 'Готово'
+    case 'failed': return 'Не удалось распознать'
+    case 'pending': return 'Обрабатывается · в очереди'
+    case 'processing': return 'Обрабатывается'
+    default: return ocr.enabled ? 'Не распознано' : 'Распознавание недоступно'
+  }
+}
+
+function fmtSize(n: number) {
+  return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`
+}
+
+function errorText(error: unknown, fallback: string) {
+  return error instanceof Error ? `${fallback} ${error.message}` : fallback
+}
+
+export default function DocumentsTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const [docs, setDocs] = useState<DocumentItem[] | null>(null)
+  const [listError, setListError] = useState(false)
   const [title, setTitle] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [listError, setListError] = useState('')
-  const fileRef = useRef<HTMLInputElement | null>(null)
-  const [ocrDocId, setOcrDocId] = useState<number | null>(null)
-  const [ocr, setOcr] = useState<OcrResult | null>(null)
-  const [ocrBusy, setOcrBusy] = useState(false)
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [failedUpload, setFailedUpload] = useState<{ files: File[]; title: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const uploadInFlight = useRef(false)
+  const listRequest = useRef(0)
+  const [textId, setTextId] = useState<number | null>(null)
+  const [labId, setLabId] = useState<number | null>(null)
+  const [ocrText, setOcrText] = useState<Record<number, OcrResult>>({})
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [rowError, setRowError] = useState<{ id: number; message: string } | null>(null)
   const [editing, setEditing] = useState<{ id: number; title: string; category: string } | null>(null)
-  const [editBusy, setEditBusy] = useState(false)
-  const [labOpenId, setLabOpenId] = useState<number | null>(null)
-  // Сортировка списка: по категориям (как на бланках) или по дате плоским списком
   const [sortMode, setSortMode] = useState<'cats' | 'date'>('cats')
 
+  const loadDocs = useCallback(async () => {
+    const request = ++listRequest.current
+    setListError(false)
+    try {
+      const { items } = await api.fetchDocuments()
+      if (request === listRequest.current) setDocs(items)
+    } catch {
+      if (request === listRequest.current) setListError(true)
+    }
+  }, [])
+
   useEffect(() => {
-    if (ocrDocId === null || !ocr || !['pending', 'processing'].includes(ocr.status)) return
-    const timer = window.setTimeout(() => {
-      api.fetchDocumentOcr(ocrDocId).then((result) => {
-        setOcr(result)
-        setDocs((prev) => prev?.map((d) => d.id === ocrDocId ? { ...d, ocr: result } : d) ?? prev)
-        // После готовности OCR сервер мог выставить категорию и авто-название —
-        // тихо обновляем список целиком (скелетон не показываем).
-        if (result.status === 'ready') {
-          api.fetchDocuments().then((d) => setDocs(d.items)).catch(() => {})
-        }
-      }).catch((e) => setError(e instanceof Error ? e.message : 'Не удалось проверить OCR'))
-    }, 2000)
+    void loadDocs()
+    return () => { listRequest.current += 1 }
+  }, [loadDocs])
+
+  const pending = docs?.some((doc) => isProcessing(doc.ocr)) ?? false
+  useEffect(() => {
+    if (!pending || listError) return
+    const timer = window.setTimeout(loadDocs, 2500)
     return () => window.clearTimeout(timer)
-  }, [ocrDocId, ocr])
+  }, [docs, listError, loadDocs, pending])
 
-  async function recognize(doc: DocumentItem) {
-    setOcrDocId(doc.id)
-    setOcrBusy(true)
-    setError('')
+  const count = docs?.length
+  useEffect(() => {
+    if (count !== undefined) onCountChange?.(count)
+  }, [count, onCountChange])
+
+  const uploadFiles = useCallback(async (files: File[], uploadTitle: string, fromInput = false) => {
+    if (files.length === 0 || uploadInFlight.current) return
+    uploadInFlight.current = true
+    setUploadBusy(true)
+    setUploadError('')
+    setFailedUpload(null)
     try {
-      let result = doc.ocr
-      if (result.status === 'ready') result = await api.fetchDocumentOcr(doc.id)
-      else result = await api.startDocumentOcr(doc.id)
-      setOcr(result)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Серверный OCR недоступен')
+      const created = await api.uploadDocuments(files, uploadTitle)
+      listRequest.current += 1
+      setDocs((previous) => [...created, ...(previous ?? [])])
+      if (fromInput) {
+        setTitle('')
+        if (fileRef.current) fileRef.current.value = ''
+      }
+      await loadDocs()
+    } catch (error) {
+      setUploadError(errorText(error, 'Не удалось загрузить документ.'))
+      if (!fromInput) setFailedUpload({ files, title: uploadTitle })
     } finally {
-      setOcrBusy(false)
+      uploadInFlight.current = false
+      setUploadBusy(false)
     }
-  }
-
-  function loadDocs() {
-    setListError('')
-    setDocs(null)
-    api.fetchDocuments()
-      .then((d) => setDocs(d.items))
-      .catch((e) => setListError(e instanceof Error ? e.message : 'Не удалось загрузить документы'))
-  }
+  }, [loadDocs])
 
   useEffect(() => {
-    loadDocs()
-
-  }, [])
-
-  // Мультизагрузка (A1) и вставка из буфера: скриншот бланка → Ctrl+V → документ
-  const uploadFiles = useCallback(async (files: File[], pasteTitle: string) => {
-    if (files.length === 0) return
-    setBusy(true)
-    setError('')
-    try {
-      const created = await uploadDocuments(files, pasteTitle)
-      setDocs((prev) => prev ? [...created, ...prev] : created)
-      setTitle('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить')
-    } finally {
-      setBusy(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    function onPaste(e: ClipboardEvent) {
-      if (busy) return
-      const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
-        ['image/png', 'image/jpeg', 'image/webp'].includes(f.type))
-      if (files.length === 0) return
-      e.preventDefault()
+    function onPaste(event: ClipboardEvent) {
+      if (uploadInFlight.current) return
+      const files = Array.from(event.clipboardData?.files ?? []).filter((file) =>
+        ['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
+      if (!files.length) return
+      event.preventDefault()
       void uploadFiles(files, '')
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
-  }, [busy, uploadFiles])
+  }, [uploadFiles])
 
-  async function upload() {
-    const files = Array.from(fileRef.current?.files ?? [])
-    await uploadFiles(files, title)
-  }
-
-  async function download(doc: DocumentItem) {
-    const resp = await fetch('/api/documents/' + doc.id + '/download', {
-      credentials: 'same-origin',
-    })
-    if (!resp.ok) return
-    const blob = await resp.blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = doc.filename
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
-  async function remove(doc: DocumentItem) {
-    if (!window.confirm('Удалить «' + doc.title + '»?')) return
-    await api.deleteDocument(doc.id).catch(() => {})
-    setDocs((prev) => prev ? prev.filter((d) => d.id !== doc.id) : prev)
-  }
-
-  function startEdit(doc: DocumentItem) {
-    setEditing({ id: doc.id, title: doc.title, category: doc.category || 'other' })
-  }
-
-  async function saveEdit() {
-    if (!editing) return
-    setEditBusy(true)
-    setError('')
+  async function runRowAction(doc: DocumentItem, fallback: string, action: () => Promise<void>) {
+    if (busyId !== null) return
+    setBusyId(doc.id)
+    setRowError(null)
     try {
-      const updated = await api.editDocument(editing.id, {
-        title: editing.title,
-        category: editing.category,
-      })
-      setDocs((prev) => prev ? prev.map((d) => d.id === updated.id ? updated : d) : prev)
-      setEditing(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось сохранить')
+      await action()
+    } catch (error) {
+      setRowError({ id: doc.id, message: errorText(error, fallback) })
     } finally {
-      setEditBusy(false)
+      setBusyId(null)
     }
   }
 
-  function fmtSize(n: number): string {
-    if (n > 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' МБ'
-    return Math.max(1, Math.round(n / 1024)) + ' КБ'
+  function recognize(doc: DocumentItem) {
+    void runRowAction(doc, 'Не удалось запустить распознавание.', async () => {
+      const result = await api.startDocumentOcr(doc.id)
+      listRequest.current += 1
+      setDocs((previous) => previous?.map((item) => item.id === doc.id ? { ...item, ocr: result } : item) ?? null)
+      await loadDocs()
+    })
+  }
+
+  function showText(doc: DocumentItem) {
+    if (textId === doc.id) {
+      setTextId(null)
+      return
+    }
+    if (ocrText[doc.id]) {
+      setTextId(doc.id)
+      return
+    }
+    void runRowAction(doc, 'Не удалось загрузить распознанный текст.', async () => {
+      const result = await api.fetchDocumentOcr(doc.id)
+      setOcrText((previous) => ({ ...previous, [doc.id]: result }))
+      setTextId(doc.id)
+    })
+  }
+
+  function openOriginal(doc: DocumentItem) {
+    void runRowAction(doc, 'Не удалось получить оригинал.', async () => {
+      const response = await fetch(`/api/documents/${doc.id}/download`, { credentials: 'same-origin' })
+      if (!response.ok) throw new Error('Повторите попытку.')
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = doc.filename
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    })
+  }
+
+  function remove(doc: DocumentItem) {
+    if (!window.confirm(`Удалить «${doc.title}»?`)) return
+    void runRowAction(doc, 'Не удалось удалить документ. Документ оставлен в списке.', async () => {
+      await api.deleteDocument(doc.id)
+      listRequest.current += 1
+      setDocs((previous) => previous?.filter((item) => item.id !== doc.id) ?? null)
+      if (textId === doc.id) setTextId(null)
+      if (labId === doc.id) setLabId(null)
+      await loadDocs()
+    })
+  }
+
+  function saveEdit(doc: DocumentItem) {
+    if (!editing || !editing.title.trim()) return
+    void runRowAction(doc, 'Не удалось сохранить изменения.', async () => {
+      const updated = await api.editDocument(doc.id, { title: editing.title, category: editing.category })
+      listRequest.current += 1
+      setDocs((previous) => previous?.map((item) => item.id === doc.id ? updated : item) ?? null)
+      setEditing(null)
+      await loadDocs()
+    })
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <form onSubmit={(e) => { e.preventDefault(); upload() }}
-            className="doc-block flex flex-col gap-3">
-        <h2 className="text-[15px] font-medium text-ink">Загрузить результат исследования</h2>
-        <input
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.webp"
-          multiple
-          className="flip-input !py-2"
-          ref={(el) => { fileRef.current = el }}
-        />
-        <input
-          type="text"
-          className="flip-input"
-          placeholder="Название: МРТ головы, анализы крови…"
-          maxLength={200}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        {error && <div className="badge badge-red normal-case tracking-normal w-fit">{error}</div>}
-        <button className="btn btn-gold w-fit" disabled={busy}>
-          {busy ? 'Загружаем…' : 'Загрузить документ'}
-        </button>
-        <div className="flip-hint">PDF или фото до 8 МБ, можно несколько файлов сразу.
-          Скриншот бланка можно просто вставить из буфера — Ctrl+V.
-          Название необязательно — подставим из распознанного текста.
-          OCR выполняется локально на сервере клиники, без внешнего API.
-          Документы видны вам и врачу вашего филиала.</div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <form className="doc-block flex min-w-0 flex-col gap-3" onSubmit={(event) => {
+        event.preventDefault()
+        const files = Array.from(fileRef.current?.files ?? [])
+        if (!files.length) { setUploadError('Выберите файл для загрузки.'); return }
+        void uploadFiles(files, title, true)
+      }}>
+        <h3 className="text-[15px] font-medium text-ink">Загрузить результат исследования</h3>
+        <label className="grid min-w-0 gap-1 text-[13px] text-ink">
+          Файлы исследования
+          <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple
+                 className="flip-input min-w-0 max-w-full !py-2" disabled={uploadBusy} />
+        </label>
+        <label className="grid min-w-0 gap-1 text-[13px] text-ink">
+          Название (необязательно)
+          <input className="flip-input min-w-0" maxLength={200} value={title} disabled={uploadBusy}
+                 onChange={(event) => setTitle(event.target.value)} />
+        </label>
+        {uploadError && <p className="text-[13px] text-coral-dark wrap-anywhere" role="alert">{uploadError}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary min-h-11" disabled={uploadBusy}>
+            {uploadBusy ? 'Загружаем…' : 'Загрузить документ'}
+          </button>
+          {failedUpload && <button type="button" className="btn btn-ghost min-h-11"
+            onClick={() => uploadFiles(failedUpload.files, failedUpload.title)}>Повторить загрузку из буфера</button>}
+        </div>
+        <p className="text-[13px] text-ink-soft">
+          PDF или фото до 8 МБ на файл. Можно выбрать несколько файлов или вставить скриншот из буфера (Ctrl+V).
+          Документы видны вам и врачу вашего филиала.
+        </p>
       </form>
 
-      {ocrDocId !== null && ocr && (ocr.status !== 'disabled' || !ocr.enabled) && (
-        <section className="doc-block" aria-live="polite">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[15px] font-medium text-ink">Серверное распознавание</h3>
-            <button className="btn btn-ghost btn-sm" onClick={() => { setOcrDocId(null); setOcr(null) }}>Закрыть</button>
-          </div>
-          {!ocr.enabled ? (
-            <p className="text-sm text-ink-soft mt-3">OCR не настроен на сервере. Обратитесь к администратору клиники.</p>
-          ) : ['pending', 'processing'].includes(ocr.status) ? (
-            <p className="text-sm text-ink-soft mt-3">
-              {ocr.status === 'pending' ? 'Документ в очереди на распознавание…' : 'Обрабатываем документ на сервере…'}
-            </p>
-          ) : ocr.status === 'failed' ? (
-            <>
-              <div className="badge badge-red normal-case tracking-normal mt-3">{ocr.error ?? 'Ошибка распознавания'}</div>
-              <button className="btn btn-ghost btn-sm mt-3" disabled={ocrBusy}
-                      onClick={() => { const doc = docs?.find((d) => d.id === ocrDocId); if (doc) recognize(doc) }}>
-                Повторить распознавание
-              </button>
-            </>
-          ) : ocr.status === 'ready' ? (
-            <>
-              <p className="flip-hint mt-2">Проверьте текст: OCR может ошибаться. Ничего не добавлено в медкарту автоматически.</p>
-              <OcrText text={ocr.text ?? ''} raw={ocr.text_raw} />
-            </>
-          ) : <p className="text-sm text-ink-soft mt-3">Нажмите «Распознать» у нужного документа.</p>}
-        </section>
+      {listError && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-[13px] text-coral-dark" role="alert">Не удалось обновить документы.</p>
+          <button className="btn btn-ghost min-h-11" onClick={loadDocs}>Повторить загрузку списка</button>
+        </div>
       )}
-
-      {listError ? (
-        <div className="flex flex-col items-start gap-3">
-          <div className="badge badge-red normal-case tracking-normal w-fit">{listError}</div>
-          <button className="btn btn-ghost" onClick={loadDocs}>Повторить</button>
-        </div>
-      ) : docs === null ? (
-        <div className="flex flex-col gap-3" aria-busy>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="py-1 flex items-center gap-3">
-              <Skeleton w={34} h={34} r={10} />
-              <div className="flex flex-col gap-1.5 flex-1">
-                <Skeleton w={`${55 - i * 10}%`} h={13} />
-                <Skeleton w={`${30 - i * 5}%`} h={10} />
-              </div>
-              <Skeleton w={80} h={26} r={10} />
-            </div>
-          ))}
-        </div>
+      {docs === null ? (
+        !listError && <div aria-busy><SkeletonRows rows={3} /></div>
       ) : docs.length === 0 ? (
         <div className="grid place-items-center py-8 text-center">
           <EmptyArt className="mx-auto mb-2" />
-          <p className="text-[13.5px] font-medium text-ink">Документов пока нет</p>
-          <p className="text-sm text-ink-soft max-w-sm mt-1">
-            Загрузите первый результат исследования — он всегда под рукой в медкарте
-            и виден врачу вашего филиала на приёме.
-          </p>
+          <p className="text-[13px] font-medium text-ink">Документов пока нет</p>
+          <p className="mt-1 text-[13px] text-ink-soft">Загрузите первый результат исследования.</p>
         </div>
       ) : (
         <>
-        {/* Чипы-сортировки: активный залит */}
-        <div className="flex gap-2">
-          <button className={`chip-btn ${sortMode === 'cats' ? 'chip-btn--on' : ''}`} onClick={() => setSortMode('cats')}>
-            По категориям
-          </button>
-          <button className={`chip-btn ${sortMode === 'date' ? 'chip-btn--on' : ''}`} onClick={() => setSortMode('date')}>
-            По дате
-          </button>
-        </div>
-        {(sortMode === 'cats'
-          ? groupedDocs(docs)
-          : [{ key: 'all', label: 'Все документы', docs: [...docs].sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at)) }]
-        ).map((group) => (
-          <section key={group.key}>
-            <div className="flex items-center gap-2 mb-1 mt-2">
-              <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-teal-dark">{group.label}</h3>
-              <span className="text-[12px] text-ink-soft tabular-nums">{group.docs.length}</span>
-            </div>
-            <div className="divide-y divide-[#e1ebea]">
-              {group.docs.map((d) => (
-                <div key={d.id} className="py-3">
-                <div className="flex items-center gap-3">
-                  <span className="emoji-box"><Icon name="doc" size={18} /></span>
-                  {editing?.id === d.id ? (
-                    <div className="min-w-0 flex-1 flex flex-col gap-2">
-                      <input
-                        className="flip-input !py-1.5 text-sm"
-                        value={editing.title}
-                        maxLength={200}
-                        aria-label="Название документа"
-                        onChange={(e) => setEditing({ ...editing, title: e.target.value })}
-                        onKeyDown={(e) => { if (e.key === 'Enter') saveEdit() }}
-                      />
-                      <div className="flex items-center gap-2">
-                        <select
-                          className="flip-input !py-1.5 text-sm max-w-[240px]"
-                          value={editing.category}
-                          aria-label="Категория документа"
-                          onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-                        >
-                          {DOC_CATEGORIES.map((c) => (
-                            <option key={c.key} value={c.key}>{c.label}</option>
-                          ))}
-                        </select>
-                        <button className="btn btn-on btn-sm" disabled={editBusy || !editing.title.trim()}
-                                onClick={saveEdit}>
-                          {editBusy ? 'Сохраняем…' : 'Сохранить'}
-                        </button>
-                        <button className="btn btn-ghost btn-sm" disabled={editBusy}
-                                onClick={() => setEditing(null)}>Отмена</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Сортировка документов">
+            {(['cats', 'date'] as const).map((mode) => (
+              <button key={mode} className={`chip-btn min-h-11 ${sortMode === mode ? 'chip-btn--on' : ''}`}
+                      aria-pressed={sortMode === mode} onClick={() => setSortMode(mode)}>
+                {mode === 'cats' ? 'По категориям' : 'По дате'}
+              </button>
+            ))}
+          </div>
+          {groupsFor(docs, sortMode).map((group) => (
+            <section key={group.key} className="min-w-0" aria-labelledby={`documents-${group.key}`}>
+              <h3 id={`documents-${group.key}`} className="mb-2 text-[15px] font-medium text-ink">
+                {group.label} <span className="text-[13px] font-normal text-ink-soft">· {group.docs.length}</span>
+              </h3>
+              <ul className="divide-y divide-line border-t border-line">
+                {group.docs.map((doc) => (
+                  <li key={doc.id} className="min-w-0 py-3">
+                    <div className="grid min-w-0 gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
                       <div className="min-w-0">
-                        <div className="text-[13.5px] font-medium text-ink truncate">{d.title}</div>
-                        <div className="text-xs text-ink-soft">
-                          {fmtSize(d.size)} · {d.uploaded_at.slice(0, 16).replace('T', ' ')}
+                        <h4 className="wrap-anywhere text-sm font-medium text-ink">{doc.title}</h4>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink-soft">
+                          <span><time dateTime={doc.uploaded_at.replace(' ', 'T')}>{fmtDate(doc.uploaded_at)}</time> · {fmtSize(doc.size)}</span>
+                          <span className={`font-medium ${doc.ocr.status === 'failed' ? 'text-coral-dark' : 'text-ink'}`}>
+                            {recognitionStatus(doc.ocr)}
+                          </span>
                         </div>
-                        {d.doctor_viewed_at && (
-                          <div className="text-[11px] text-ink-soft mt-0.5">
-                            врач открывал: {d.doctor_viewed_at.slice(0, 16).replace('T', ' ')}
-                          </div>
+                        {doc.doctor_viewed_at && (
+                          <p className="mt-1 text-[13px] text-ink-soft">Врач открывал: {fmtDate(doc.doctor_viewed_at)}</p>
                         )}
                       </div>
-                      <button className="btn btn-ghost btn-sm ml-auto" onClick={() => startEdit(d)}
-                              title="Переименовать или сменить категорию"
-                              aria-label={'Править ' + d.title}>
-                        <Icon name="edit" size={16} />
-                      </button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => recognize(d)}
-                              disabled={ocrBusy || (!d.ocr.enabled && d.ocr.status !== 'ready')}
-                              title={d.ocr.status === 'ready' ? 'Показать распознанный текст' : d.ocr.enabled ? 'Распознать на сервере клиники' : 'Серверный OCR не включён'}
-                              aria-label={'Распознать ' + d.title}>
-                        <Icon name="sparkle" size={16} />
-                      </button>
-                      {d.lab_values && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => setLabOpenId(labOpenId === d.id ? null : d.id)}
-                                title="Распознанные показатели" aria-label={'Показатели ' + d.title}>
-                          <Icon name="chart" size={16} />
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button className="btn btn-ghost min-h-11" disabled={busyId !== null} onClick={() => openOriginal(doc)}>
+                          <Icon name="download" size={15} /> Открыть оригинал
+                        </button>
+                        <details className="group relative">
+                          <summary className="btn btn-ghost min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+                                   aria-label={`Ещё действия: ${doc.title}`}>Ещё</summary>
+                          <div className="absolute right-0 z-10 mt-1 grid w-44 rounded-lg border border-line bg-white p-1 shadow-lg">
+                            <button className="min-h-11 px-2 text-left text-[13px] text-ink hover:bg-slate-50" disabled={busyId !== null}
+                                    onClick={(event) => {
+                                      event.currentTarget.closest('details')?.removeAttribute('open')
+                                      setRowError(null)
+                                      setEditing({ id: doc.id, title: doc.title, category: doc.category || 'other' })
+                                    }}>Переименовать</button>
+                            <button className="min-h-11 px-2 text-left text-[13px] text-coral-dark hover:bg-slate-50" disabled={busyId !== null}
+                                    onClick={(event) => {
+                                      event.currentTarget.closest('details')?.removeAttribute('open')
+                                      remove(doc)
+                                    }}>Удалить документ</button>
+                          </div>
+                        </details>
+                      </div>
+                    </div>
+
+                    {editing?.id === doc.id && (
+                      <form className="mt-3 flex min-w-0 flex-col gap-2" onSubmit={(event) => { event.preventDefault(); saveEdit(doc) }}>
+                        <label className="grid gap-1 text-[13px]">
+                          Название документа
+                          <input className="flip-input min-w-0" maxLength={200} value={editing.title}
+                                 onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
+                        </label>
+                        <label className="grid gap-1 text-[13px]">
+                          Категория
+                          <select className="flip-input min-w-0" value={editing.category}
+                                  onChange={(event) => setEditing({ ...editing, category: event.target.value })}>
+                            {DOC_CATEGORIES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+                          </select>
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <button className="btn btn-primary min-h-11" disabled={busyId !== null || !editing.title.trim()}>
+                            {busyId === doc.id ? 'Сохраняем…' : 'Сохранить'}
+                          </button>
+                          <button type="button" className="btn btn-ghost min-h-11" disabled={busyId !== null}
+                                  onClick={() => { setEditing(null); setRowError(null) }}>Отмена</button>
+                        </div>
+                      </form>
+                    )}
+                    {rowError?.id === doc.id && <p className="mt-2 text-[13px] text-coral-dark wrap-anywhere" role="alert">{rowError.message}</p>}
+                    {isProcessing(doc.ocr) && (
+                      <p className="mt-2 text-[13px] text-ink-soft" role="status">
+                        Список обновится автоматически. Оригинал уже доступен.
+                      </p>
+                    )}
+                    {doc.ocr.status === 'failed' && (
+                      <p className="mt-2 text-[13px] text-ink-soft wrap-anywhere">
+                        {doc.ocr.error && <>{doc.ocr.error} </>}
+                        Откройте оригинал{doc.ocr.enabled ? ' или повторите распознавание.' : '.'}
+                      </p>
+                    )}
+                    {doc.ocr.status === 'ready' && (
+                      <p className="mt-2 text-[13px] text-ink-soft">Откройте распознанный текст и сверьте его с оригиналом.</p>
+                    )}
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {doc.ocr.status === 'ready' && (
+                        <button className="btn btn-ghost min-h-11" disabled={busyId !== null} aria-expanded={textId === doc.id}
+                                onClick={() => showText(doc)}>{textId === doc.id ? 'Скрыть текст' : 'Показать распознанный текст'}</button>
+                      )}
+                      {doc.lab_values && (
+                        <button className="btn btn-ghost min-h-11" aria-expanded={labId === doc.id}
+                                onClick={() => setLabId(labId === doc.id ? null : doc.id)}>
+                          {labId === doc.id ? 'Скрыть показатели' : 'Показать показатели'}
                         </button>
                       )}
-                      <button className="btn btn-ghost btn-sm" onClick={() => download(d)} aria-label={'Скачать ' + d.title}>
-                        <Icon name="download" size={16} />
-                      </button>
-                      <button className="btn btn-ghost btn-sm text-coral" onClick={() => remove(d)} aria-label={'Удалить ' + d.title}>
-                        <Icon name="trash" size={16} />
-                      </button>
-                    </>
-                  )}
-                </div>
-                {labOpenId === d.id && d.lab_values && <LabValuesTable lab={d.lab_values} />}
-                </div>
-              ))}
-            </div>
-          </section>
-        ))
-        }
+                      {doc.ocr.enabled && (doc.ocr.status === 'disabled' || doc.ocr.status === 'failed') && (
+                        <button className="btn btn-ghost min-h-11" disabled={busyId !== null} onClick={() => recognize(doc)}>
+                          {doc.ocr.status === 'failed' ? 'Повторить распознавание' : 'Распознать документ'}
+                        </button>
+                      )}
+                    </div>
+                    {labId === doc.id && doc.lab_values && <LabValuesList lab={doc.lab_values} />}
+                    {textId === doc.id && ocrText[doc.id] && (
+                      <section className="mt-3 min-w-0 border-t border-line pt-3">
+                        <h5 className="text-sm font-medium text-ink">Распознанный текст</h5>
+                        <p className="mt-1 text-[13px] text-ink-soft">Распознано из документа. Проверьте текст по оригиналу.</p>
+                        <button className="btn btn-ghost mt-1 min-h-11" disabled={busyId !== null} onClick={() => openOriginal(doc)}>
+                          <Icon name="download" size={15} /> Открыть оригинал
+                        </button>
+                        <OcrText key={doc.id} text={ocrText[doc.id].text ?? ''} raw={ocrText[doc.id].text_raw} />
+                      </section>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </>
       )}
     </div>

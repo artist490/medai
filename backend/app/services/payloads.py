@@ -98,6 +98,7 @@ def analysis_payload(row: sqlite3.Row, id_key: str = "id", mid_key: str = "measu
         "measurement_id": row[mid_key],
         "created_at": row[created_key],
         "risk_level": row["risk_level"],
+        "urgent": bool(row["urgent"]) if "urgent" in row.keys() and row["urgent"] is not None else None,
         "source": row["source"],
         "findings": json.loads(row["findings"]),
         "recommendations": json.loads(row["recommendations"]),

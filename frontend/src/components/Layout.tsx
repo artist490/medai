@@ -1,9 +1,5 @@
-// Каркас приложения: тонкая приборная полоса сверху (десктоп) и нижний бар
-// (телефон). Постоянного рейла нет — контент занимает всю ширину, навигация
-// это подписи-маркировки, а не колонка меню.
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useFlowIndicatorStyle, useFlowRect } from './useFlowRect'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { useAuth } from '../auth'
 import { brand } from '../brand'
@@ -12,6 +8,7 @@ import type { IconName } from './Icon'
 import type { NotificationItem } from '../types'
 import AvatarDoctor from './AvatarDoctor'
 import AvatarPatient from './AvatarPatient'
+import '../styles/clinic-workspaces.css'
 
 type NavItem = { to: string; label: string; icon: IconName }
 
@@ -41,24 +38,22 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden />
 }
 
-// Пункт нижней панели: подложка — общий перетекающий индикатор
-function BarLink({ to, label, icon, end }: {
-  to: string; label: string; icon: IconName; end?: boolean
-}) {
+function NavigationLink({ item, mobile = false, unread = 0 }: { item: NavItem; mobile?: boolean; unread?: number }) {
+  const location = useLocation()
+  const inSignals = location.pathname === '/patients' && new URLSearchParams(location.search).get('view') === 'signals'
+  const active = item.to === '/patients?view=signals' ? inSignals
+    : item.to === '/patients' ? !inSignals && (location.pathname === '/patients' || location.pathname.startsWith('/patients/'))
+      : location.pathname === item.to
   return (
-    <NavLink
-      to={to}
-      end={end}
-      aria-label={label}
-      className={({ isActive }) =>
-        `bar-link flex flex-col items-center justify-center gap-1 h-full w-full transition-quick text-[10px] font-medium tracking-[0.06em] uppercase ${
-          isActive ? 'active text-ink' : 'text-ink-soft'
-        }`
-      }
-    >
-      <Icon name={icon} size={19} />
-      <span className="whitespace-nowrap">{label}</span>
-    </NavLink>
+    <Link to={item.to} aria-current={active ? 'page' : undefined}
+             className={`clinic-nav-link${mobile ? ' clinic-nav-link--mobile' : ''}${active ? ' is-active' : ''}`}>
+      <span className="relative" aria-hidden="true">
+        <Icon name={item.icon} size={18} />
+        {unread > 0 && <span className="clinic-nav-count">{unread > 9 ? '9+' : unread}</span>}
+      </span>
+      <span>{item.label}</span>
+      {unread > 0 && <span className="sr-only"> · непрочитанных сигналов {unread}</span>}
+    </Link>
   )
 }
 
@@ -73,6 +68,7 @@ export default function Layout() {
   const userMenuButtonRef = useRef<HTMLButtonElement>(null)
   // Поиск раскрывается по запросу: в полосе живёт иконка, а не постоянное поле
   const [searchOpen, setSearchOpen] = useState(false)
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -99,17 +95,16 @@ export default function Layout() {
       setUserMenuOpen(false)
       setNotifOpen(false)
       setSearchOpen(false)
-      userMenuButtonRef.current?.focus()
+      const trigger = searchOpen ? searchButtonRef : notifOpen ? notifButtonRef : userMenuButtonRef
+      trigger.current?.focus()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [userMenuOpen, notifOpen, searchOpen])
-  // Перетекающий индикатор активного пункта нижнего бара
-  const barRef = useRef<HTMLDivElement>(null)
-  const barRect = useFlowRect(barRef, '.bar-link.active', location.pathname)
-  const barIndicator = useFlowIndicatorStyle(barRect)
   const isDoctor = user?.role === 'doctor'
   const navItems = isDoctor ? doctorNav : patientNav
+  const signalsView = isDoctor && location.pathname === '/patients' && new URLSearchParams(location.search).get('view') === 'signals'
+  const searchPath = isDoctor ? (signalsView ? '/patients?view=signals' : '/patients') : '/medcard?tab=meas'
 
   async function handleLogout() {
     if (!window.confirm('Выйти из аккаунта?')) return
@@ -120,6 +115,8 @@ export default function Layout() {
   function openNotifs() {
     const next = !notifOpen
     setNotifOpen(next)
+    setUserMenuOpen(false)
+    setSearchOpen(false)
     // Открыл список → просмотрено. У пациента счётчик сбросится сразу;
     // у врача сигналы закрываются разбором красного замера, «как сейчас».
     if (next && notif.unread > 0) {
@@ -132,7 +129,7 @@ export default function Layout() {
     e.preventDefault()
     const q = query.trim()
     setSearchOpen(false)
-    navigate(q ? `${isDoctor ? '/patients' : '/medcard?tab=meas'}${isDoctor ? '?' : '&'}q=${encodeURIComponent(q)}` : (isDoctor ? '/patients' : '/medcard?tab=meas'))
+    navigate(q ? `${searchPath}${searchPath.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}` : searchPath)
   }
 
   return (
@@ -140,35 +137,22 @@ export default function Layout() {
       <a href="#main-content" className="skip-link">Перейти к основному содержимому</a>
 
       {/* ---- Верхняя полоса (desktop) ---- */}
-      <header className="app-topbar sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-line">
-        <div className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 h-16 flex items-center gap-7">
-          <NavLink to="/" className="flex items-center gap-2.5 shrink-0" aria-label={brand.name}>
+      <header className="app-topbar clinic-topbar sticky top-0 z-40 bg-white border-b border-line">
+        <div className="max-w-[1240px] w-full mx-auto px-4 sm:px-10 min-h-16 flex items-center gap-4 lg:gap-6">
+          <NavLink to={isDoctor ? "/patients" : "/"} end className="flex items-center gap-2 shrink-0" aria-label={brand.name}>
             <BrandMark />
             <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">Спектр</span>
           </NavLink>
 
-          {/* Сервисы с подписями под иконкой — как в lk.sberhealth.ru */}
-          <nav className="hidden lg:flex items-center gap-1 ml-2 relative">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/' || item.to === '/patients'}
-                className={({ isActive }) => `svc-link ${isActive ? 'is-active' : ''}`}
-              >
-                <Icon name={item.icon} size={18} />
-                <span className="svc-label">{item.label}</span>
-                {item.to === '/patients' && notif.unread > 0 && (
-                  <span className="svc-badge">{notif.unread > 9 ? '9+' : notif.unread}</span>
-                )}
-              </NavLink>
-            ))}
+          <nav className="hidden lg:flex items-center gap-1" aria-label="Основная навигация">
+            {navItems.map((item) => <NavigationLink key={item.to} item={item} />)}
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
             <button
               className="topbar-icon"
-              onClick={() => setSearchOpen((v) => !v)}
+              ref={searchButtonRef}
+              onClick={() => { setSearchOpen((v) => !v); setNotifOpen(false); setUserMenuOpen(false) }}
               title="Поиск"
               aria-label="Поиск"
               aria-expanded={searchOpen}
@@ -181,8 +165,7 @@ export default function Layout() {
                 className="topbar-icon"
                 ref={notifButtonRef}
                 title="Уведомления"
-                aria-label="Уведомления"
-                aria-haspopup="menu"
+                aria-label={notif.unread ? `Уведомления · непрочитанных ${notif.unread}` : 'Уведомления'}
                 aria-expanded={notifOpen}
                 onClick={openNotifs}
               >
@@ -197,18 +180,17 @@ export default function Layout() {
                 <>
                   <div className="fixed inset-0 z-40 cursor-default" onClick={() => setNotifOpen(false)} aria-hidden />
                   <div
-                    role="menu"
+                    role="region"
                     aria-label="Уведомления"
-                    className="absolute right-0 top-[40px] z-50 w-[320px] max-w-[calc(100vw-24px)] bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
+                    className="clinic-notifications absolute right-0 top-full z-50 w-80 bg-white border border-line rounded-lg p-1 flex flex-col shadow-float"
                   >
-                    <div className="eyebrow px-3 pt-2.5 pb-1.5">Уведомления</div>
+                    <div className="text-sm font-semibold text-ink px-3 pt-2.5 pb-1.5">Уведомления</div>
                     {notif.items.length === 0 ? (
                       <p className="text-[13px] text-ink-soft px-3 py-4">Пока ничего нового</p>
                     ) : (
                       notif.items.map((item) => (
                         <button
                           key={item.id}
-                          role="menuitem"
                           className="text-left px-3 py-2.5 rounded-md hover:bg-teal-bg transition-quick flex items-start gap-2.5"
                           onClick={() => { setNotifOpen(false); navigate(item.target) }}
                         >
@@ -230,12 +212,11 @@ export default function Layout() {
             <div className="relative">
               {isDoctor ? (
                 <button
-                  className="cursor-pointer bg-transparent border-none p-0 flex"
+                  className="topbar-icon"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
-                  onClick={() => setUserMenuOpen((v) => !v)}
+                  onClick={() => { setUserMenuOpen((v) => !v); setNotifOpen(false); setSearchOpen(false) }}
                   aria-label="Меню профиля"
-                  aria-haspopup="menu"
                   aria-controls="profile-menu"
                   aria-expanded={userMenuOpen}
                 >
@@ -243,13 +224,11 @@ export default function Layout() {
                 </button>
               ) : (
                 <button
-                  className="doctor-avatar text-ink cursor-pointer border-none p-0"
-                  style={{ width: 30, height: 30 }}
+                  className="topbar-icon"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
-                  onClick={() => setUserMenuOpen((v) => !v)}
+                  onClick={() => { setUserMenuOpen((v) => !v); setNotifOpen(false); setSearchOpen(false) }}
                   aria-label="Меню профиля"
-                  aria-haspopup="menu"
                   aria-controls="profile-menu"
                   aria-expanded={userMenuOpen}
                 >
@@ -261,25 +240,23 @@ export default function Layout() {
                   <div className="fixed inset-0 z-40 cursor-default" onClick={() => setUserMenuOpen(false)} aria-hidden />
                   <div
                     id="profile-menu"
-                    role="menu"
+                    role="region"
                     aria-labelledby="profile-menu-button"
                     className="absolute right-0 top-[40px] z-50 w-56 bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
                   >
                     <div className="px-3 pt-2.5 pb-2 border-b border-line mb-1">
-                      <div className="text-[13px] font-medium text-ink truncate">{user?.name || user?.email}</div>
+                      <div className="text-[13px] font-medium text-ink [overflow-wrap:anywhere]">{user?.name || user?.email}</div>
                       <div className="text-[11.5px] text-ink-soft truncate">
                         {isDoctor ? 'врач клиники' : 'пациент'}
                       </div>
                     </div>
                     <button
-                      role="menuitem"
                       className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
                       onClick={() => { setUserMenuOpen(false); navigate('/profile') }}
                     >
                       Профиль
                     </button>
                     <button
-                      role="menuitem"
                       className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
                       onClick={handleLogout}
                     >
@@ -306,22 +283,21 @@ export default function Layout() {
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Поиск"
                 />
-                <button type="submit" className="btn btn-ghost btn-sm">Найти</button>
+                <button type="submit" className="btn btn-primary btn-sm">Найти</button>
               </div>
             </form>
           ) : (
-            <div className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 h-11 flex items-center gap-6 ctx-bar">
+            <div className="hidden md:flex max-w-[1240px] w-full mx-auto px-5 sm:px-10 min-h-11 items-center gap-6 ctx-bar">
               <div className="hidden md:flex items-center gap-6">
                 {isDoctor ? (
                   <>
-                    <NavLink to="/patients" className="ctx-link"><Icon name="alarm" size={14} /> Сигналы пациентов</NavLink>
-                    <NavLink to="/analytics" className="ctx-link"><Icon name="chart" size={14} /> Аналитика филиала</NavLink>
+                    <Link to="/patients?view=signals" aria-current={signalsView ? 'page' : undefined} className="ctx-link"><Icon name="alarm" size={14} /> Сигналы пациентов{notif.unread > 0 && ` · ${notif.unread}`}</Link>
                   </>
                 ) : (
                   <>
                     <NavLink to="/new" className="ctx-link"><Icon name="pressure" size={14} /> Новый замер</NavLink>
-                    <NavLink to="/medcard?tab=overview" className="ctx-link"><Icon name="calendar" size={14} /> Записаться на приём</NavLink>
-                    <NavLink to="/medcard?tab=docs" className="ctx-link"><Icon name="doc" size={14} /> Загрузить документ</NavLink>
+                    <Link to="/medcard?tab=overview#visits-section" className="ctx-link"><Icon name="calendar" size={14} /> Приёмы</Link>
+                    <Link to="/medcard?tab=docs" className="ctx-link"><Icon name="doc" size={14} /> Документы</Link>
                   </>
                 )}
               </div>
@@ -336,7 +312,7 @@ export default function Layout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 w-full max-w-[1240px] mx-auto px-5 sm:px-10 pt-10 pb-28 lg:pb-16"
+        className="clinic-main flex-1 w-full max-w-[1240px] mx-auto px-4 sm:px-10 pt-6 sm:pt-8 lg:pb-16"
       >
         <div key={location.pathname} className="page-enter">
           <Outlet />
@@ -352,51 +328,14 @@ export default function Layout() {
         </span>
       </footer>
 
-      {/* ---- Мобильная нижняя навигация ---- */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line shadow-[0_-4px_18px_rgba(11,43,69,0.06)]">
-        <div ref={barRef} className="relative grid grid-cols-5 h-[58px] flow-box">
-          <span className="flow-indicator flow-indicator--bar" style={barIndicator} aria-hidden />
-          {isDoctor ? (
-            <>
-              <BarLink to="/patients" label="Пациенты" icon="stethoscope" end />
-              <BarLink to="/analytics" label="Аналитика" icon="chart" />
-              <BarLink to="/chat" label="Ассистент" icon="sparkle" />
-              <BarLink to="/profile" label="Профиль" icon="profile" />
-              <button
-                className="bar-link flex flex-col items-center justify-center gap-1 h-full w-full transition-quick text-[10px] font-medium tracking-[0.06em] uppercase text-ink-soft"
-                onClick={() => navigate('/patients')}
-                aria-label="Сигналы пациентов"
-              >
-                <span className="relative">
-                  <Icon name="alarm" size={19} />
-                  {notif.unread > 0 && (
-                    <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-coral text-white text-[9px] font-semibold leading-[14px] tabular-nums text-center" aria-hidden>
-                      {notif.unread > 9 ? '9+' : notif.unread}
-                    </span>
-                  )}
-                </span>
-                <span className="whitespace-nowrap">Сигналы</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <BarLink to="/" label="Обзор" icon="home" end />
-              <BarLink to="/medcard" label="Медкарта" icon="care" />
-              <BarLink to="/chat" label="Ассистент" icon="sparkle" />
-              <BarLink to="/profile" label="Профиль" icon="profile" />
-              <button
-                className="bar-link flex flex-col items-center justify-center gap-1 h-full w-full transition-quick text-[10px] font-medium tracking-[0.06em] uppercase text-ink-soft"
-                onClick={() => navigate('/new')}
-                aria-label="Новый замер"
-              >
-                <Icon name="pressure" size={19} />
-                <span className="whitespace-nowrap">Замер</span>
-              </button>
-            </>
-          )}
+      <nav className="clinic-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line" aria-label="Основная навигация">
+        <div className="grid grid-cols-5">
+          {navItems.map((item) => <NavigationLink key={item.to} item={item} mobile />)}
+          <NavigationLink mobile unread={isDoctor ? notif.unread : 0}
+                          item={isDoctor ? { to: '/patients?view=signals', label: 'Сигналы', icon: 'alarm' }
+                            : { to: '/new', label: 'Замер', icon: 'pressure' }} />
         </div>
       </nav>
     </div>
   )
 }
-

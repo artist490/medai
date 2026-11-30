@@ -29,7 +29,7 @@ const SYSTEMS: SystemDef[] = [
 ]
 
 const STATUS_META: Record<Status, { label: string; color: string; badge: string }> = {
-  ok: { label: 'Норма', color: '#13b5b0', badge: 'badge-green' },
+  ok: { label: 'Норма', color: '#1e3a8a', badge: 'badge-green' },
   warn: { label: 'Внимание', color: '#e39a2e', badge: 'badge-gold' },
   alarm: { label: 'Тревога', color: '#e62a7b', badge: 'badge-red' },
 }

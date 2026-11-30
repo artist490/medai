@@ -22,7 +22,7 @@ function Option({ href, onClick, icon, title, note }: {
       <Icon name="chevron" size={13} className="ml-auto text-ink-soft shrink-0" />
     </>
   )
-  const cls = 'flex items-start gap-3 border border-line rounded-md px-3.5 py-3 hover:border-[#13b5b0] transition-quick w-full text-left'
+  const cls = 'flex items-start gap-3 border border-line rounded-md px-3.5 py-3 hover:border-[#1e3a8a] transition-quick w-full text-left'
   return href
     ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{inner}</a>
     : <button onClick={onClick} className={cls}>{inner}</button>

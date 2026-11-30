@@ -1,14 +1,13 @@
 // Кабинет врача: пациенты клиники, требующие внимания — сверху.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../api'
 import { Icon } from '../components/Icon'
-import type { PatientRow } from '../types'
-import type { RiskLevel } from '../types'
-import { brand } from '../brand'
+import type { DoctorSignal, PatientRow, RiskLevel } from '../types'
 import { useAuth } from '../auth'
 import AvatarPatient from '../components/AvatarPatient'
 import { SkeletonRows } from '../components/Skeleton'
+import '../styles/clinic-workspaces.css'
 
 const riskBadge: Record<RiskLevel, string> = {
   green: 'badge-green',
@@ -24,73 +23,80 @@ const riskLabels: Record<RiskLevel, string> = {
 function shortDate(iso: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso.replace(' ', 'T'))
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return Number.isNaN(d.getTime()) ? 'Дата не указана' : d.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
 }
 
-function PatientAvatar({ p, size = 'md' }: { p: PatientRow; size?: 'sm' | 'md' }) {
-  const cls = p.last_risk ? `row-avatar--${p.last_risk}` : 'row-avatar--green'
+function PatientListRow({ patient, signal }: { patient: PatientRow; signal?: DoctorSignal }) {
+  const survey = patient.survey_alarms > 0
+  const unread = patient.unread_signals > 0
+  const reviewMeasurement = patient.last_risk === 'red' || unread
+  const section = reviewMeasurement ? '#psec-measurements' : survey ? '#psec-questionnaire' : patient.planned_visits > 0 ? '#psec-visits' : ''
+  const action = reviewMeasurement ? 'Смотреть замеры' : survey ? 'Открыть опросник' : patient.planned_visits > 0 ? 'Смотреть приёмы' : 'Открыть карточку'
   return (
-    <span className={`row-avatar ${cls} ${size === 'sm' ? '!w-8 !h-8' : ''}`}>
-      <AvatarPatient size={size === 'sm' ? 20 : 26} />
-    </span>
-  )
-}
-
-function AttentionCard({ p }: { p: PatientRow }) {
-  return (
-    <Link
-      to={`/patients/${p.id}`}
-      className="block border-t border-line pt-4 hover:opacity-90 transition-quick"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="list-row-title text-[13.5px] font-medium text-ink flex items-center gap-2 min-w-0 truncate">
-          <span className="w-1.5 h-1.5 rounded-full bg-coral shrink-0" aria-hidden />
-          {p.name || p.email}
-        </span>
-        <Icon name="chevron" size={13} className="text-ink-soft shrink-0" />
+    <li className="clinic-patient-row">
+      <div className="flex items-start gap-3 min-w-0">
+        <span className="row-avatar clinic-patient-avatar" aria-hidden="true"><AvatarPatient size={22} /></span>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <p className="text-[15px] font-semibold text-ink">{patient.name || 'Имя не указано'}</p>
+          <p className="clinic-meta mt-0.5">{patient.email}</p>
+        </div>
       </div>
-      <p className="text-[12.5px] leading-relaxed text-ink-soft mt-1.5">
-        {(p.survey_alarms ?? 0) > 0
-          ? `Опросник: ${p.survey_alarms} ${p.survey_alarms === 1 ? 'тревожный пункт' : 'тревожных пункта'}. `
-          : `Последний замер ${shortDate(p.last_measurement_at)} — риск «Тревога». `}
-        Требуется разбор.
-      </p>
-    </Link>
+      <div className="flex flex-col items-start gap-1">
+        {patient.last_risk
+          ? <span className={`badge ${riskBadge[patient.last_risk]}`}>{riskLabels[patient.last_risk]}</span>
+          : <span className="clinic-meta">{patient.total > 0 ? 'Нет оценки' : 'Нет замеров'}</span>}
+        {unread && <span className="clinic-meta">Новые сигналы · {patient.unread_signals}</span>}
+        {survey && <span className="clinic-meta">Тревожные ответы · {patient.survey_alarms}</span>}
+        {patient.planned_visits > 0 && <span className="clinic-meta">Плановые приёмы · {patient.planned_visits}</span>}
+      </div>
+      <div className="clinic-meta tabular-nums">
+        {signal ? (
+          <>Замер по новому сигналу <time className="block text-ink" dateTime={signal.recorded_at.replace(' ', 'T')}>{shortDate(signal.recorded_at)}</time></>
+        ) : patient.last_measurement_at ? (
+          <>Последний замер с оценкой <time className="block text-ink" dateTime={patient.last_measurement_at.replace(' ', 'T')}>{shortDate(patient.last_measurement_at)}</time></>
+        ) : 'Замеров с оценкой пока нет'}
+        {survey && <p className="mt-1">Дата тревожного ответа не указана</p>}
+      </div>
+      <Link to={`/patients/${patient.id}${section}`} className="quiet-link clinic-row-action" aria-label={`${action} · ${patient.name || patient.email}`}>
+        {action}<Icon name="chevron" size={14} className="shrink-0" />
+      </Link>
+    </li>
   )
 }
 
 export default function DoctorPatients() {
   const { user } = useAuth()
   const [items, setItems] = useState<PatientRow[]>([])
+  const [latestSignals, setLatestSignals] = useState<Map<number, DoctorSignal>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [searchParams] = useSearchParams()
   const query = (searchParams.get('q') ?? '').trim().toLowerCase()
 
-  useEffect(() => {
+  const signalsOnly = searchParams.get('view') === 'signals'
+
+  function loadPatients() {
+    setLoading(true)
+    setError('')
+    api.fetchSignals().then(({ items }) => {
+      const latest = new Map<number, DoctorSignal>()
+      for (const signal of items) {
+        if (!latest.has(signal.patient_id)) latest.set(signal.patient_id, signal)
+      }
+      setLatestSignals(latest)
+    }).catch(() => setLatestSignals(new Map()))
     api.fetchPatients()
       .then((d) => setItems(d.items))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Ошибка загрузки'))
+      .catch((e) => setError(e instanceof Error ? e.message : 'Не удалось загрузить пациентов'))
       .finally(() => setLoading(false))
-  }, [])
+  }
 
-  // Один и тот же предикат поиска для обеих секций: найденный тревожный
-  // пациент остаётся карточкой в «Требуют внимания», а не исчезает из выдачи
-  const matchesQuery = useCallback(
-    (p: PatientRow) =>
-      !query ||
-      (p.name || '').toLowerCase().includes(query) ||
-      p.email.toLowerCase().includes(query),
-    [query],
-  )
-  const attention = useMemo(
-    () => items.filter((p) => p.requires_attention && matchesQuery(p)),
-    [items, matchesQuery],
-  )
-  const others = useMemo(
-    () => items.filter((p) => !p.requires_attention && matchesQuery(p)),
-    [items, matchesQuery],
-  )
+  useEffect(loadPatients, [])
+
+  const needsAttention = (patient: PatientRow) => patient.requires_attention || patient.unread_signals > 0
+  const matches = items.filter((patient) => [patient.name, patient.email].some((value) => value?.toLowerCase().includes(query)))
+  const attention = matches.filter(needsAttention)
+  const others = matches.filter((patient) => !needsAttention(patient))
 
   async function downloadCsv() {
     const resp = await fetch('/api/doctor/patients/export.csv', { credentials: 'same-origin' })
@@ -103,124 +109,41 @@ export default function DoctorPatients() {
     URL.revokeObjectURL(a.href)
   }
 
-  const attentionCount = items.filter((p) => p.requires_attention).length
-
   return (
-    <div className="flex flex-col gap-12 page-enter">
-      <h1 className="stat-label">
-        {user?.branch ? `${user.branch.city} · пациенты клиники` : 'Пациенты клиники'}
-      </h1>
-
-      {/* Доминанта: сколько человек ждут разбора */}
-      <section>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-          <span className="stat-label">Требуют разбора</span>
-          <span className="text-[11.5px] text-ink-soft tabular-nums">
-            всего {items.length}
-          </span>
+    <div className="clinic-workspace flex flex-col gap-6">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="page-title">{signalsOnly ? 'Сигналы пациентов' : 'Пациенты'}</h1>
+          {user?.branch && <p className="text-[15px] text-ink-soft mt-2">Филиал · {user.branch.city}</p>}
         </div>
-        <div className="mt-5 flex flex-wrap items-end gap-x-7 gap-y-4">
-          <span className={`display-hero ${attentionCount > 0 ? 'text-coral' : ''}`}>
-            {attentionCount}
-          </span>
-          <div className="pb-2 max-w-[46ch]">
-            <p className="text-[13px] text-ink-soft leading-relaxed">
-              {attentionCount > 0
-                ? 'Красные замеры, тревожные пункты опросника или непрочитанные сигналы. Дальше — все пациенты по последнему замеру.'
-                : 'Красных замеров и тревожных пунктов нет. Дальше — все пациенты по последнему замеру.'}
-            </p>
-          </div>
+        {signalsOnly ? (
+          <Link to="/patients" className="btn btn-ghost">Все пациенты</Link>
+        ) : (
+          <button className="btn btn-ghost" onClick={downloadCsv}><Icon name="download" size={15} /> Выгрузить CSV</button>
+        )}
+      </header>
+      {query && <p className="clinic-meta [overflow-wrap:anywhere]">Поиск по «{query}» <Link className="quiet-link ml-2" to={signalsOnly ? '/patients?view=signals' : '/patients'}>Сбросить</Link></p>}
+      {loading ? <SkeletonRows rows={6} /> : error ? (
+        <div>
+          <p className="text-sm text-coral-dark mb-3" role="alert">{error}</p>
+          <button className="btn btn-ghost" onClick={loadPatients}>Повторить загрузку</button>
         </div>
-        <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-3 text-[12.5px]">
-          <button className="quiet-link" onClick={downloadCsv}>
-            <Icon name="download" size={13} /> Выгрузить CSV
-          </button>
-          {query && <span className="text-ink-soft">поиск: «{query}»</span>}
-        </div>
-      </section>
-
-      {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
-
-      {loading ? (
-        <SkeletonRows rows={6} />
       ) : (
         <>
-          {attention.length > 0 && (
-            <section>
-              <h2 className="stat-label">
-                Требуют внимания
-                <span className="text-ink-soft font-normal"> · {attention.length}</span>
-              </h2>
-              <div className="mt-4 grid md:grid-cols-2 gap-x-10 gap-y-5">
-                {attention.map((p) => <AttentionCard key={p.id} p={p} />)}
-              </div>
-            </section>
-          )}
-
-          {/* Список пациентов: записи документа, одна метрика на строку */}
-          <section>
-            <h2 className="stat-label">
-              Все пациенты
-              {others.length > 0 && <span className="text-ink-soft font-normal"> · {others.length}</span>}
-            </h2>
-
-            {others.length === 0 && attention.length === 0 ? (
-              <p className="text-[13px] text-ink-soft mt-4">
-                {query
-                  ? `Никого не найдено по «${query}»`
-                  : 'Пациентов пока нет — они появятся после регистрации'}
-              </p>
-            ) : (
-              <div className="mt-2">
-                {others.map((p) => (
-                  <Link key={p.id} to={`/patients/${p.id}`} className="list-row">
-                    <PatientAvatar p={p} />
-                    <span className="min-w-0 flex-1">
-                      <span className="list-row-title block text-[13.5px] font-medium text-ink truncate">
-                        {p.name || '(без имени)'}
-                      </span>
-                      <span className="block text-[12px] text-ink-soft truncate">{p.email}</span>
-                    </span>
-
-                    {/* Статус — точка и слово, детали — тихой строкой */}
-                    <span className="hidden sm:flex items-center gap-4 shrink-0">
-                      {p.last_risk ? (
-                        <span className={`${riskBadge[p.last_risk]} badge`}>{riskLabels[p.last_risk]}</span>
-                      ) : (
-                        <span className="text-[12px] text-ink-soft">нет замеров</span>
-                      )}
-                      {(p.unread_signals ?? 0) > 0 && (
-                        <span className="flex items-center gap-1.5 text-[12px] text-coral">
-                          <span className="w-1.5 h-1.5 rounded-full bg-coral" aria-hidden />
-                          {p.unread_signals}
-                        </span>
-                      )}
-                      {(p.survey_alarms ?? 0) > 0 && (
-                        <span className="text-[12px] text-coral">опросник {p.survey_alarms}</span>
-                      )}
-                      {(p.planned_visits ?? 0) > 0 && (
-                        <span className="text-[12px] text-teal-dark">
-                          приём {p.planned_visits === 1 ? '' : `× ${p.planned_visits}`}
-                        </span>
-                      )}
-                    </span>
-
-                    <span className="text-[11.5px] text-ink-soft tabular-nums w-[92px] text-right shrink-0 hidden md:block">
-                      {shortDate(p.last_measurement_at)}
-                    </span>
-                    <span className="text-[11.5px] text-ink-soft tabular-nums w-[54px] text-right shrink-0 hidden md:block">
-                      {p.total} зам.
-                    </span>
-                    <Icon name="chevron" size={13} className="text-ink-soft shrink-0" />
-                  </Link>
-                ))}
-              </div>
+          <section className="panel">
+            <h2 className="clinic-section-title">Требуют внимания <span className="clinic-meta font-normal">· {attention.length}</span></h2>
+            {attention.length ? <ul className="mt-3">{attention.map((patient) => <PatientListRow key={patient.id} patient={patient} signal={latestSignals.get(patient.id)} />)}</ul> : (
+              <p className="clinic-meta mt-3">{query ? 'По этому запросу сигналов нет.' : 'Нет пациентов с тревожными замерами, тревожными ответами или новыми сигналами.'}</p>
             )}
           </section>
-
-          <p className="text-[11.5px] text-ink-soft border-t border-line pt-5">
-            Данные пациентов конфиденциальны — доступ есть только у врачей {brand.name}.
-          </p>
+          {!signalsOnly && (
+            <section className="panel">
+              <h2 className="clinic-section-title">Остальные пациенты <span className="clinic-meta font-normal">· {others.length}</span></h2>
+              {others.length ? <ul className="mt-3">{others.map((patient) => <PatientListRow key={patient.id} patient={patient} />)}</ul> : (
+                <p className="clinic-meta mt-3">{query ? 'Других пациентов по этому запросу нет.' : items.length ? 'Все пациенты показаны выше.' : 'Пациенты появятся после регистрации в филиале.'}</p>
+              )}
+            </section>
+          )}
         </>
       )}
     </div>

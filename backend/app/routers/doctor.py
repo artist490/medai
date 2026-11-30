@@ -223,7 +223,7 @@ def patient_detail(
     rows = db.execute(
         """
         SELECT m.*, a.id AS a_id, a.measurement_id AS a_mid, a.created_at AS a_created,
-               a.risk_level, a.source, a.findings, a.recommendations, a.llm_text, a.bmi
+               a.risk_level, a.source, a.findings, a.recommendations, a.llm_text, a.bmi, a.urgent
         FROM measurements m
         LEFT JOIN analyses a ON a.measurement_id = m.id
         WHERE m.user_id = ?

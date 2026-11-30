@@ -14,7 +14,7 @@ export default function PressureDiary({ items }: { items: Measurement[] }) {
     return <p className="text-sm text-ink-soft font-semibold mt-2">Замеров давления пока нет</p>
   }
   return (
-    <div className="mt-2 divide-y divide-[#e1ebea]">
+    <div className="mt-2 divide-y divide-[#e5e7eb]">
       {list.map(([day, ms]) => (
         <div key={day} className="py-2.5 grid sm:grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 items-baseline">
           <div className="text-[13.5px] font-medium text-ink">

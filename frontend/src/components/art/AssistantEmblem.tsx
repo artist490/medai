@@ -35,13 +35,13 @@ export default function AssistantEmblem({ className = '' }: { className?: string
     >
       <defs>
         <radialGradient id="emblem-body" cx="42%" cy="36%" r="68%">
-          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.85" />
-          <stop offset="62%" stopColor="#5fd3ce" stopOpacity="0.6" />
+          <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0.85" />
+          <stop offset="62%" stopColor="#4a67d0" stopOpacity="0.6" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0.1" />
         </radialGradient>
         <radialGradient id="emblem-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.28" />
-          <stop offset="70%" stopColor="#13b5b0" stopOpacity="0.06" />
+          <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0.28" />
+          <stop offset="70%" stopColor="#1e3a8a" stopOpacity="0.06" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -50,16 +50,16 @@ export default function AssistantEmblem({ className = '' }: { className?: string
       <circle cx={C} cy={C} r={R} fill="url(#emblem-body)" />
 
       {/* Внешний контур: держит силуэт, когда точек мало на печати */}
-      <circle cx={C} cy={C} r={R} fill="none" stroke="#0e9e99" strokeOpacity="0.18" strokeWidth="0.9" />
-      <circle cx={C} cy={C} r={R + 14} fill="none" stroke="#0e9e99" strokeOpacity="0.08" strokeWidth="0.8" />
+      <circle cx={C} cy={C} r={R} fill="none" stroke="#172554" strokeOpacity="0.18" strokeWidth="0.9" />
+      <circle cx={C} cy={C} r={R + 14} fill="none" stroke="#172554" strokeOpacity="0.08" strokeWidth="0.8" />
 
       {/* Оболочка из частиц */}
-      <g fill="#5fd3ce">
+      <g fill="#4a67d0">
         {HALO.map((d, i) => (
           <circle key={`h${i}`} cx={d.x} cy={d.y} r={d.r * 0.8} opacity={d.o * 0.55} />
         ))}
       </g>
-      <g fill="#0e9e99">
+      <g fill="#172554">
         {CLOUD.map((d, i) => (
           <circle key={`c${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
@@ -72,7 +72,7 @@ export default function AssistantEmblem({ className = '' }: { className?: string
           <circle key={`x${x}-${y}`} cx={x} cy={y} r="4.2" />
         ))}
       </g>
-      <g fill="#0e9e99" opacity="0.8">
+      <g fill="#172554" opacity="0.8">
         <circle cx="200" cy="174" r="1.7" />
         <circle cx="200" cy="226" r="1.7" />
         <circle cx="174" cy="200" r="1.7" />

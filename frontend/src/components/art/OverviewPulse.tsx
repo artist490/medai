@@ -52,14 +52,14 @@ export default function OverviewPulse({ className = '' }: { className?: string }
     >
       <defs>
         <linearGradient id="pulse-band" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e4f5f4" stopOpacity="0" />
-          <stop offset="55%" stopColor="#e4f5f4" stopOpacity="0.75" />
-          <stop offset="100%" stopColor="#e4f5f4" stopOpacity="0" />
+          <stop offset="0%" stopColor="#e8edf9" stopOpacity="0" />
+          <stop offset="55%" stopColor="#e8edf9" stopOpacity="0.75" />
+          <stop offset="100%" stopColor="#e8edf9" stopOpacity="0" />
         </linearGradient>
         <linearGradient id="pulse-line" x1="0" y1="0" x2={W} y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#9fd6d3" />
-          <stop offset="42%" stopColor="#13b5b0" />
-          <stop offset="100%" stopColor="#5fd3ce" />
+          <stop offset="0%" stopColor="#9fb0d6" />
+          <stop offset="42%" stopColor="#1e3a8a" />
+          <stop offset="100%" stopColor="#4a67d0" />
         </linearGradient>
       </defs>
 
@@ -67,7 +67,7 @@ export default function OverviewPulse({ className = '' }: { className?: string }
       <rect x="0" y={H / 2 - 70} width={W} height="140" fill="url(#pulse-band)" />
 
       {/* Базовая линия-ось */}
-      <line x1="20" y1={H / 2} x2={W - 20} y2={H / 2} stroke="#dbeae9" strokeWidth="1" strokeDasharray="2 6" />
+      <line x1="20" y1={H / 2} x2={W - 20} y2={H / 2} stroke="#dbdfea" strokeWidth="1" strokeDasharray="2 6" />
 
       {/* Точки пульса */}
       <g fill="url(#pulse-line)">

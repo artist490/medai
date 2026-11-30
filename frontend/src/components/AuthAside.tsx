@@ -1,48 +1,34 @@
-// Правая колонка страниц входа и регистрации: спокойная справка о кабинете
-// и молекулярная «спектральная сеть» — единственная иллюстрация в интерфейсе.
-import { Icon } from './Icon'
-import SpectralNetwork from './art/SpectralNetwork'
-import ArtSlot from './art/ArtSlot'
-import { brand } from '../brand'
-
-const POINTS = [
-  'Дневник давления, пульса, сна и активности в одном месте',
-  'Разбор показателей по медицинским нормам — с пометкой, где нужен врач',
-  'Медкарта, приёмы и комментарии врача клиники',
-] as const
+const EXAMPLE_ENTRIES = [
+  { dateTime: '2026-11-26T08:15', date: '26 ноября', time: '08:15', pressure: '124/80' },
+  { dateTime: '2026-11-25T08:20', date: '25 ноября', time: '08:20', pressure: '122/79' },
+  { dateTime: '2026-11-24T08:10', date: '24 ноября', time: '08:10', pressure: '126/81' },
+]
 
 export default function AuthAside() {
   return (
-    <aside className="auth-aside">
-      <div>
-        <h2 className="auth-aside-title">
-          Показатели, которые видно в динамике
-        </h2>
-        <ul className="auth-aside-list mt-8">
-          {POINTS.map((text) => (
-            <li key={text} className="auth-aside-item">
-              <Icon name="check" size={16} />
-              <span>{text}</span>
-            </li>
+    <aside className="access-diary" aria-labelledby="access-diary-title">
+      <div className="access-diary-heading">
+        <h2 id="access-diary-title">Дневник давления</h2>
+        <span className="access-diary-example" id="access-diary-example">Пример</span>
+      </div>
+      <table aria-labelledby="access-diary-title access-diary-example">
+        <thead>
+          <tr>
+            <th scope="col">Дата и время</th>
+            <th scope="col">Давление, мм рт. ст.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {EXAMPLE_ENTRIES.map(({ dateTime, date, time, pressure }) => (
+            <tr key={dateTime}>
+              <td>
+                <time dateTime={dateTime}>{date}, {time}</time>
+              </td>
+              <td>{pressure}</td>
+            </tr>
           ))}
-        </ul>
-      </div>
-
-      <ArtSlot slot="auth-network" className="mx-auto w-full max-w-[300px]">
-        <SpectralNetwork />
-      </ArtSlot>
-
-      <div className="auth-aside-foot">
-        <p>
-          {brand.name} — федеральная сеть медицинских центров.
-          <br />
-          {brand.phone} · {brand.site}
-        </p>
-        <p className="mt-4">
-          Сервис ведёт дневник и помогает подготовиться к приёму. Диагноз
-          ставит врач.
-        </p>
-      </div>
+        </tbody>
+      </table>
     </aside>
   )
 }

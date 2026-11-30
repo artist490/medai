@@ -121,7 +121,7 @@ export function CardCompleteness({ card, compact }: { card: MedCard; compact?: b
         </span>
         <span className="text-ink-soft">{filled.length} из {VIEW_FIELDS.length} разделов</span>
       </div>
-      <div className="h-1.5 rounded-full bg-[#e1ebea] overflow-hidden">
+      <div className="h-1.5 rounded-full bg-[#e5e7eb] overflow-hidden">
         <div
           className="h-full rounded-full transition-quick"
           style={{ width: `${Math.max(percent, 4)}%`, background: done ? 'var(--color-teal)' : '#e39a2e' }}
@@ -131,7 +131,7 @@ export function CardCompleteness({ card, compact }: { card: MedCard; compact?: b
         <div className="flex flex-wrap gap-1.5 mt-2">
           <span className="text-[11px] font-bold text-ink-soft leading-5">не заполнено:</span>
           {missing.map((f) => (
-            <span key={f.key} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e4f5f4] text-teal-dark">
+            <span key={f.key} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e8edf9] text-teal-dark">
               {f.label}
             </span>
           ))}
@@ -189,7 +189,7 @@ export function CardView({ card, alarmKeys }: { card: MedCard; alarmKeys?: strin
       ) : (
         <div className="grid sm:grid-cols-2 gap-x-10 gap-y-3">
           {filled.map((f) => (
-            <div key={f.key} className="border-b border-[#e1ebea] pb-2">
+            <div key={f.key} className="border-b border-[#e5e7eb] pb-2">
               <div className="text-[11px] font-semibold text-ink-soft">{f.label}</div>
               <div className="text-sm font-bold text-teal-dark whitespace-pre-wrap mt-0.5">{card[f.key]}</div>
             </div>

@@ -1,7 +1,7 @@
 // Медкарта пациента: анкета-анамнез + приёмы (жалобы пациента, заключения врача).
 // Компоненты вкладок разнесены по pages/medcard/* (см. TECH_DEBT_AUDIT.md F008).
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import * as api from '../api'
 import { Icon } from '../components/Icon'
 import EmptyArt from '../components/EmptyArt'
@@ -10,7 +10,6 @@ import CheckupHorizon from '../components/art/CheckupHorizon'
 import RiskSystems from '../components/RiskSystems'
 import AnamnesisSurvey from '../components/AnamnesisSurvey'
 import MeasurementsHistory from '../components/MeasurementsHistory'
-import { repeatLastMeasurement } from '../api'
 import type { Goals, Measurement, MedCard, RiskLevel, Visit } from '../types'
 import { Skeleton, SkeletonCard } from '../components/Skeleton'
 import AnamnesisForm from './medcard/AnamnesisForm'
@@ -38,8 +37,90 @@ const RISK_LABEL: Record<RiskLevel, string> = {
   red: 'Тревога',
 }
 
+const SECTION_ID: Record<CardTab, string> = {
+  overview: 'sec-overview',
+  anamnesis: 'sec-anamnesis',
+  meas: 'meas',
+  docs: 'sec-docs',
+}
+
+// Спарклайн пульса для обзора карты.
+function PulseSpark({ values }: { values: number[] }) {
+  const W = 260
+  const H = 60
+  const PAD = 4
+  const points = values.filter((v) => v > 0)
+  const n = points.length
+  const min = n ? Math.min(...points) : 0
+  const max = n ? Math.max(...points) : 0
+  const span = max - min || 1
+  // Одна точка — горизонталь до правого края: значение есть, динамики ещё нет
+  const coords = points.map((v, i) => {
+    const x = n > 1 ? PAD + (i / (n - 1)) * (W - PAD * 2) : W - PAD
+    const y = n > 1 ? H - PAD - ((v - min) / span) * (H - PAD * 2) : H / 2
+    return [x, y] as const
+  })
+  const line = n === 1
+    ? `M${PAD},${H / 2} L${W - PAD},${H / 2}`
+    : coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const lastPoint = coords[coords.length - 1] ?? [0, 0]
+  const count = n === 1 ? 'замер' : n < 5 ? 'замера' : 'замеров'
+  const note = n >= 2
+    ? `${n} ${count} · от ${min} до ${max}`
+    : n === 1 ? 'один замер — для динамики нужно больше' : 'появится после замера с пульсом'
+
+  return (
+    <div className="bento-hero-spark">
+      <div className="bento-spark-head">
+        <span className="bento-spark-title">Пульс</span>
+        {n > 0 && (
+          <span className="bento-spark-val">
+            {points[n - 1]}<span className="bento-spark-unit">уд/мин</span>
+          </span>
+        )}
+      </div>
+      <div className="bento-spark-wrap">
+        <svg
+          className="bento-spark"
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={n ? `Пульс: динамика по ${n} ${count}` : 'Пульс: нет данных'}
+        >
+          <defs>
+            <linearGradient id="pulse-spark-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-brand, #2447b5)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--color-brand, #2447b5)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {n === 0 && (
+            <line x1={PAD} y1={H / 2} x2={W - PAD} y2={H / 2}
+                  stroke="var(--color-line, #e5e7eb)" strokeDasharray="3 5" />
+          )}
+          {n >= 2 && (
+            <path d={`${line} L${W - PAD},${H - PAD} L${PAD},${H - PAD} Z`} fill="url(#pulse-spark-fill)" stroke="none" />
+          )}
+          {n >= 1 && (
+            <path d={line} fill="none" stroke="var(--color-brand, #2447b5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          )}
+        </svg>
+        {/* Точка на последнем значении: HTML, чтобы не растягивалась вместе с svg */}
+        {n >= 1 && (
+          <span
+            className="bento-spark-dot"
+            style={{ left: `${(lastPoint[0] / W) * 100}%`, top: `${(lastPoint[1] / H) * 100}%` }}
+            aria-hidden
+          />
+        )}
+      </div>
+      <span className="bento-spark-note">{note}</span>
+    </div>
+  )
+}
+
 export default function MedCard() {
   const [params] = useSearchParams()
+  const location = useLocation()
   // Медкарта — один документ: разделы идут подряд, ?tab= остаётся для
   // старых ссылок и просто прокручивает к нужному разделу.
   const requested = params.get('tab')
@@ -56,8 +137,6 @@ export default function MedCard() {
   const [goals, setGoals] = useState<Goals>({ steps: null, sleep: null, water: null, weight: null })
   const [goalsLoaded, setGoalsLoaded] = useState(false)
   const [goalsError, setGoalsError] = useState('')
-  const [diaryBusy, setDiaryBusy] = useState('')
-  const [diaryMsg, setDiaryMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   // Счётчики плиток хаба: документы, заметки врача, направления к сдаче
   const [docsCount, setDocsCount] = useState<number | null>(null)
   const [notesCount, setNotesCount] = useState<number | null>(null)
@@ -79,24 +158,39 @@ export default function MedCard() {
     api.fetchMyVisits().then((d) => setVisits(d.items)).catch(() => {})
     api.listMeasurements(30).then((d) => setItems(d.items)).catch(() => {})
     loadGoals()
-    api.fetchDocuments().then((d) => setDocsCount(d.items.length)).catch(() => setDocsCount(0))
     api.fetchMyNotes().then((d) => setNotesCount(d.items.length)).catch(() => setNotesCount(0))
     api.fetchMyOrders()
       .then((d) => setOrdersPlanned(d.items.filter((o) => o.status === 'planned').length))
       .catch(() => setOrdersPlanned(0))
-     
   }, [])
 
-  // ?tab= из старых ссылок и поиска: мягко подводим к нужному разделу.
-  // Повторяем после догрузки — высота секций выше меняется, и первый
-  // прыжок иначе оказывается в середине соседнего раздела.
+  const hash = location.hash.slice(1)
+  const anchor = hash === 'sec-meas' ? 'meas' : hash || (requested && requested !== 'overview' ? SECTION_ID[tab] : '')
+  const cardReady = card !== null
+
   useEffect(() => {
-    if (!card || requested === null || requested === 'overview') return
-    const jump = () => document.getElementById(`sec-${tab}`)?.scrollIntoView({ block: 'start' })
+    if (!cardReady || !anchor) return
+    const target = document.getElementById(anchor)
+    if (!target) return
+    const jump = () => target.scrollIntoView({ block: 'start' })
     jump()
-    const t = window.setTimeout(jump, 700)
-    return () => window.clearTimeout(t)
-  }, [card, requested, tab])
+
+    // Секции выше якоря меняют высоту после загрузки. Не перебиваем прокрутку пользователя.
+    const observer = new ResizeObserver(jump)
+    for (let block: Element | null = target; block; block = block.parentElement) {
+      for (let previous = block.previousElementSibling; previous; previous = previous.previousElementSibling) {
+        observer.observe(previous)
+      }
+      if (block.classList.contains('medcard-page')) break
+    }
+    const stop = () => observer.disconnect()
+    const interactions = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    interactions.forEach((event) => window.addEventListener(event, stop, { passive: true, once: true }))
+    return () => {
+      stop()
+      interactions.forEach((event) => window.removeEventListener(event, stop))
+    }
+  }, [anchor, cardReady, location.key])
 
   if (error && !card) {
     return (
@@ -162,18 +256,26 @@ export default function MedCard() {
 
   const plannedCount = visits.filter((v) => v.status === 'planned').length
 
-  function jump(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  function sectionLink(id: string) {
+    return { pathname: location.pathname, search: location.search, hash: `#${id}` }
   }
 
   const last = items[0] ?? null
-  const risk = last?.analysis?.risk_level ?? null
+  // Сводка показывает последнее именно давление: вес или шаги без давления не
+  // должны выдавать себя за запись давления и скрывать более ранний замер.
+  const lastBp = items.find((m) => m.systolic != null && m.diastolic != null) ?? null
+  // Пульс для спарклайна: замеры приходят новыми первыми — разворачиваем в хронологию
+  const pulseSeries = items
+    .map((m) => m.pulse)
+    .filter((v): v is number => v != null && v > 0)
+    .reverse()
+  const risk = lastBp?.analysis?.risk_level ?? null
   const nextPlanned = visits.find((v) => v.status === 'planned') ?? null
   const fmt = (n: number | null) => (n === null ? '…' : String(n))
   const fmtShort = (iso: string) => (iso || '').slice(0, 10).split('-').reverse().join('.')
 
   return (
-    <div className="flex flex-col gap-10 page-enter">
+    <div className="medcard-page flex flex-col gap-10 page-enter">
       <header className="pb-6 border-b border-line">
         <h1 className="page-title">Медкарта</h1>
         <button className="quiet-link no-print mt-3" onClick={() => window.print()}>
@@ -184,119 +286,128 @@ export default function MedCard() {
       {/* Содержание документа: тихие якоря вместо таб-бара приложения */}
       <nav className="doc-toc no-print" aria-label="Разделы медкарты">
         {TABS.map((tb) => (
-          <a
-            key={tb.id}
-            href={`#sec-${tb.id}`}
-            onClick={(e) => {
-              e.preventDefault()
-              document.getElementById(`sec-${tb.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
-          >
+          <Link key={tb.id} to={sectionLink(SECTION_ID[tb.id])}>
             {tb.label}
-          </a>
+          </Link>
         ))}
       </nav>
 
-      {/* Bento-хаб: живые плитки-разделы на первом экране */}
+      {/* Хаб: герой «Состояние» в две колонки + узкая колонка навигации по разделам */}
       <div className="bento-grid no-print">
         <div className="bento-tile bento-tile--hero">
           <span className="bento-label">Состояние</span>
-          {last && last.systolic ? (
-            <>
-              <span className="bento-num">
-                {last.systolic}/{last.diastolic}
-              </span>
-              <span className="bento-hint">
-                мм рт. ст.{last.pulse ? ` · пульс ${last.pulse}` : ''} · {fmtShort(last.recorded_at)}
-              </span>
-              {/* Мини-показатели в герое: заполняют высоту плитки данными */}
-              <div className="bento-hero-stats">
-                {last.pulse != null && (
-                  <span className="bento-hero-stat">
-                    <Icon name="pulse" size={15} />
-                    <span className="bento-hero-stat-val">{last.pulse}</span>
-                    <span className="bento-hero-stat-unit">уд/мин</span>
+          <div className="bento-hero-cols">
+            <div className="bento-hero-main">
+              {lastBp ? (
+                <>
+                  <span className="bento-num">
+                    {lastBp.systolic}/{lastBp.diastolic}
                   </span>
-                )}
-                {last.sleep_hours != null && (
-                  <span className="bento-hero-stat">
-                    <Icon name="sleep" size={15} />
-                    <span className="bento-hero-stat-val">{last.sleep_hours}</span>
-                    <span className="bento-hero-stat-unit">ч сна</span>
+                  <span className="bento-hint">
+                    мм рт. ст. · {fmtShort(lastBp.recorded_at)}
                   </span>
-                )}
-                {last.steps != null && (
-                  <span className="bento-hero-stat">
-                    <Icon name="steps" size={15} />
-                    <span className="bento-hero-stat-val">{last.steps}</span>
-                    <span className="bento-hero-stat-unit">шагов</span>
-                  </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <span className="bento-hint">Пока нет замеров — начните с давления и пульса.</span>
-          )}
-          <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+                  {/* Пульс живёт в спарклайне справа — здесь сон и активность */}
+                  <div className="bento-hero-stats">
+                    {lastBp.sleep_hours != null && (
+                      <span className="bento-hero-stat">
+                        <Icon name="sleep" size={15} />
+                        <span className="bento-hero-stat-val">{lastBp.sleep_hours}</span>
+                        <span className="bento-hero-stat-unit">ч сна</span>
+                      </span>
+                    )}
+                    {lastBp.steps != null && (
+                      <span className="bento-hero-stat">
+                        <Icon name="steps" size={15} />
+                        <span className="bento-hero-stat-val">{lastBp.steps}</span>
+                        <span className="bento-hero-stat-unit">шагов</span>
+                      </span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <span className="bento-hint">
+                  {last ? 'В последних записях нет давления — добавьте замер.' : 'Пока нет замеров — начните с давления и пульса.'}
+                </span>
+              )}
+            </div>
+            <PulseSpark values={pulseSeries} />
+          </div>
+          <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
             {risk && (
               <span className={`badge ${RISK_BADGE[risk]}`}>
                 разбор: {RISK_LABEL[risk]}
               </span>
             )}
-            <button className="quiet-link" onClick={() => jump('visits-section')}>
+            <Link className="quiet-link" to={sectionLink('visits-section')}>
               <Icon name="calendar" size={13} /> Записаться на приём
-            </button>
+            </Link>
           </div>
         </div>
 
-        <button className="bento-tile" onClick={() => jump('visits-section')}>
-          <span className="bento-label">Приёмы</span>
-          <span className="bento-num">{plannedCount}</span>
-          <span className="bento-hint">
-            {nextPlanned
-              ? `ближайший${nextPlanned.visit_date ? ` ${fmtShort(nextPlanned.visit_date)}` : ''}`
-              : 'запланировано'}
-          </span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+        {/* Навигация по карте: строки-разделы в одной колонке */}
+        <div className="bento-rail">
+          <Link className="bento-rail-row" to={sectionLink('visits-section')}>
+            <span>
+              <span className="bento-rail-label">Приёмы</span>
+              <span className="bento-rail-hint">
+                {nextPlanned
+                  ? `ближайший${nextPlanned.visit_date ? ` ${fmtShort(nextPlanned.visit_date)}` : ''}`
+                  : 'запланировано'}
+              </span>
+            </span>
+            <span className="bento-rail-num">{plannedCount}</span>
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
 
-        <button className="bento-tile" onClick={() => jump('sec-meas')}>
-          <span className="bento-label">Замеры</span>
-          <span className="bento-num">{items.length}</span>
-          <span className="bento-hint">за последние 30 дней</span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+          <Link className="bento-rail-row" to={sectionLink('meas')}>
+            <span>
+              <span className="bento-rail-label">Замеры</span>
+              <span className="bento-rail-hint">последние записи · до 30</span>
+            </span>
+            <span className="bento-rail-num">{items.length}</span>
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
 
-        <button className="bento-tile" onClick={() => jump('sec-docs')}>
-          <span className="bento-label">Документы</span>
-          <span className="bento-num">{fmt(docsCount)}</span>
-          <span className="bento-hint">результаты исследований</span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+          <Link className="bento-rail-row" to={sectionLink('sec-docs')}>
+            <span>
+              <span className="bento-rail-label">Документы</span>
+              <span className="bento-rail-hint">результаты исследований</span>
+            </span>
+            <span className="bento-rail-num">{fmt(docsCount)}</span>
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
 
-        <button className="bento-tile" onClick={() => jump('sec-anamnesis')}>
-          <span className="bento-label">Анкета</span>
-          <span className="bento-hint mt-2 leading-relaxed">
-            {card.survey ? 'Опросник Минздрава пройден' : 'Опросник Минздрава ещё не пройден — займёт около 5 минут'}
-          </span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+          <Link className="bento-rail-row" to={sectionLink('sec-anamnesis')}>
+            <span>
+              <span className="bento-rail-label">Анкета</span>
+              <span className="bento-rail-hint">
+                {card.survey ? 'опросник Минздрава пройден' : 'опросник Минздрава не пройден'}
+              </span>
+            </span>
+            {card.survey && <Icon name="check" size={16} className="text-teal-dark" />}
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
 
-        <button className="bento-tile bento-tile--wide" onClick={() => jump('sec-overview')}>
-          <span className="bento-label">Направления</span>
-          <span className="bento-num">{fmt(ordersPlanned)}</span>
-          <span className="bento-hint">к сдаче</span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+          <Link className="bento-rail-row" to={sectionLink('orders-section')}>
+            <span>
+              <span className="bento-rail-label">Направления</span>
+              <span className="bento-rail-hint">к сдаче</span>
+            </span>
+            <span className="bento-rail-num">{fmt(ordersPlanned)}</span>
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
 
-        <button className="bento-tile bento-tile--wide" onClick={() => jump('sec-overview')}>
-          <span className="bento-label">Заметки врача</span>
-          <span className="bento-num">{fmt(notesCount)}</span>
-          <span className="bento-hint">комментариев к разборам</span>
-          <span className="bento-arrow"><Icon name="chevron" size={15} /></span>
-        </button>
+          <Link className="bento-rail-row" to={sectionLink('notes-section')}>
+            <span>
+              <span className="bento-rail-label">Заметки врача</span>
+              <span className="bento-rail-hint">комментариев к разборам</span>
+            </span>
+            <span className="bento-rail-num">{fmt(notesCount)}</span>
+            <span className="bento-rail-arrow"><Icon name="chevron" size={15} /></span>
+          </Link>
+        </div>
 
-        {/* Промо чек-апа — широкая плитка хаба */}
+        {/* Промо чек-апа — полоса на всю ширину хаба */}
         <div className="bento-tile bento-tile--promo no-print" aria-labelledby="checkup-title">
           <ArtSlot slot="medcard-checkup" variant="band">
             <CheckupHorizon />
@@ -320,7 +431,7 @@ export default function MedCard() {
       <section id="sec-overview" className="scroll-mt-24 flex flex-col gap-8">
         <RiskSystems items={items} survey={card.survey} alarmKeys={card.alarm_keys} onBook={bookFromRisk} />
 
-        <div className="doc-block" id="visits-section">
+        <div className="doc-block scroll-mt-24" id="visits-section">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 className="text-[15px] font-medium text-ink flex items-center gap-3">
               Приёмы
@@ -379,10 +490,10 @@ export default function MedCard() {
         </div>
 
         {/* Направления врача (Е3): чеклист «сдать анализ X» */}
-        <OrdersBlock />
+        <div id="orders-section" className="scroll-mt-24"><OrdersBlock /></div>
 
         {/* Полный список заметок врача по разборам (A2), новые сверху */}
-        <DoctorNotesBlock />
+        <div id="notes-section" className="scroll-mt-24"><DoctorNotesBlock /></div>
       </section>
 
       {/* 2. Анкета-анамнез */}
@@ -422,40 +533,35 @@ export default function MedCard() {
       </section>
 
       {/* 3. Замеры и дневники */}
-      <section id="sec-meas" className="scroll-mt-24 print-skip">
+      <section id="meas" className="scroll-mt-24 print-skip">
         <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Замеры
         </h2>
         <div className="mt-6 flex flex-col gap-8">
-          <div className="doc-block">
-            <h3 className="text-[15px] font-medium text-ink">Дневник давления</h3>
-            {/* Мини-карточки-действия: повтор замера в один тап */}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(['morning', 'evening'] as const).map((pt) => (
-                <button key={pt} className="mini-action" disabled={diaryBusy !== ''}
-                        onClick={async () => {
-                          setDiaryBusy(pt)
-                          setDiaryMsg(null)
-                          try {
-                            const m = await repeatLastMeasurement(pt)
-                            setItems((prev) => [m, ...prev])
-                            setDiaryMsg({ kind: 'ok', text: 'Замер добавлен' })
-                          } catch (err) {
-                            setDiaryMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Не удалось добавить замер' })
-                          } finally {
-                            setDiaryBusy('')
-                          }
-                        }}>
-                  <Icon name="pressure" size={16} className="text-teal-dark" />
-                  {diaryBusy === pt ? 'Добавляем…' : (pt === 'morning' ? 'Повторить утренний' : 'Повторить вечерний')}
-                </button>
-              ))}
-            </div>
-            {diaryMsg && (
-              <div className={`text-[12.5px] mt-3 ${diaryMsg.kind === 'ok' ? 'text-[#17a673]' : 'text-coral-dark'}`}>
-                {diaryMsg.text}
+          <MeasurementsHistory
+            onRemoved={(id) => setItems((previous) => previous.filter((item) => item.id !== id))}
+            repeatActions={last && (
+              <div>
+                <p className="mt-2 text-[13px] text-ink-soft">
+                  Заполните форму по прошлому замеру, сверьте значения и сохраните новый замер вручную.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(['morning', 'evening'] as const).map((period) => {
+                    const source = items.find((item) => item.period === period && item.systolic != null && item.diastolic != null) ?? last
+                    return (
+                      <Link key={period} to="/new" state={{ repeatFrom: source, period }} className="mini-action min-h-11">
+                        <Icon name="pressure" size={16} className="text-teal-dark" />
+                        {period === 'morning' ? 'Заполнить утренний замер' : 'Заполнить вечерний замер'}
+                      </Link>
+                    )
+                  })}
+                </div>
               </div>
             )}
+          />
+
+          <div className="doc-block">
+            <h3 className="text-[15px] font-medium text-ink">Дневник давления</h3>
             <div className="mt-4">
               <PressureDiary items={items} />
             </div>
@@ -477,8 +583,6 @@ export default function MedCard() {
               </div>
             )}
           </div>
-
-          <MeasurementsHistory />
         </div>
       </section>
 
@@ -489,7 +593,7 @@ export default function MedCard() {
           {docsCount !== null && <span className="pill-badge">{docsCount}</span>}
         </h2>
         <div className="mt-6">
-          <DocumentsTab />
+          <DocumentsTab onCountChange={setDocsCount} />
         </div>
       </section>
     </div>

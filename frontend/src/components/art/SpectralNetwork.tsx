@@ -39,18 +39,18 @@ export default function SpectralNetwork({ className = '' }: { className?: string
     >
       <defs>
         <radialGradient id="net-core" cx="36%" cy="30%" r="74%">
-          <stop offset="0%" stopColor="#0e9e99" />
-          <stop offset="44%" stopColor="#13b5b0" />
-          <stop offset="78%" stopColor="#0e9e99" />
-          <stop offset="100%" stopColor="#0b6f6b" />
+          <stop offset="0%" stopColor="#172554" />
+          <stop offset="44%" stopColor="#1e3a8a" />
+          <stop offset="78%" stopColor="#172554" />
+          <stop offset="100%" stopColor="#0b296f" />
         </radialGradient>
         <radialGradient id="net-orb" cx="40%" cy="34%" r="70%">
-          <stop offset="0%" stopColor="#5fd3ce" />
-          <stop offset="60%" stopColor="#0e9e99" />
-          <stop offset="100%" stopColor="#0b6f6b" />
+          <stop offset="0%" stopColor="#4a67d0" />
+          <stop offset="60%" stopColor="#172554" />
+          <stop offset="100%" stopColor="#0b296f" />
         </radialGradient>
         <radialGradient id="net-veil" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#e4f5f4" stopOpacity="0.55" />
+          <stop offset="0%" stopColor="#e8edf9" stopOpacity="0.55" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -59,7 +59,7 @@ export default function SpectralNetwork({ className = '' }: { className?: string
       <ellipse cx={CX} cy={CY} rx="250" ry="250" fill="url(#net-veil)" />
 
       {/* Орбиты */}
-      <g stroke="#9fd6d3" fill="none" strokeWidth="0.9">
+      <g stroke="#9fb0d6" fill="none" strokeWidth="0.9">
         <ellipse cx={CX} cy={CY} rx="205" ry="205" opacity="0.16" />
         <ellipse cx={CX} cy={CY} rx="150" ry="150" opacity="0.2" />
         <ellipse cx={CX} cy={CY} rx="96" ry="96" opacity="0.26" />
@@ -67,7 +67,7 @@ export default function SpectralNetwork({ className = '' }: { className?: string
       </g>
 
       {/* Каркас: радиальные связи от ядра и хорды между узлами */}
-      <g stroke="#9fd6d3" strokeWidth="0.9" fill="none" opacity="0.32">
+      <g stroke="#9fb0d6" strokeWidth="0.9" fill="none" opacity="0.32">
         {NODES.map(([x, y]) => (
           <line key={`r${x}-${y}`} x1={CX} y1={CY} x2={x} y2={y} />
         ))}
@@ -82,12 +82,12 @@ export default function SpectralNetwork({ className = '' }: { className?: string
       </g>
 
       {/* Пыль: спектральная составляющая сети */}
-      <g fill="#0e9e99">
+      <g fill="#172554">
         {DUST.map((d, i) => (
           <circle key={`d${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
       </g>
-      <g fill="#5fd3ce">
+      <g fill="#4a67d0">
         {ORBIT_DUST.map((d, i) => (
           <circle key={`o${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
@@ -96,14 +96,14 @@ export default function SpectralNetwork({ className = '' }: { className?: string
       {/* Узлы: полая сфера — тон, не заливка */}
       {NODES.map(([x, y, r]) => (
         <g key={`n${x}-${y}`}>
-          <circle cx={x} cy={y} r={r} fill="url(#net-orb)" stroke="#0e9e99" strokeOpacity="0.5" strokeWidth="0.9" />
-          <circle cx={x} cy={y} r={r + 5} fill="none" stroke="#0e9e99" strokeOpacity="0.14" strokeWidth="0.8" />
+          <circle cx={x} cy={y} r={r} fill="url(#net-orb)" stroke="#172554" strokeOpacity="0.5" strokeWidth="0.9" />
+          <circle cx={x} cy={y} r={r + 5} fill="none" stroke="#172554" strokeOpacity="0.14" strokeWidth="0.8" />
         </g>
       ))}
 
       {/* Ядро — единственный крупный залитый объект */}
-      <circle cx={CX} cy={CY} r="44" fill="url(#net-core)" stroke="#0e9e99" strokeOpacity="0.55" strokeWidth="1" />
-      <circle cx={CX} cy={CY} r="60" fill="none" stroke="#0e9e99" strokeOpacity="0.16" strokeWidth="0.9" />
+      <circle cx={CX} cy={CY} r="44" fill="url(#net-core)" stroke="#172554" strokeOpacity="0.55" strokeWidth="1" />
+      <circle cx={CX} cy={CY} r="60" fill="none" stroke="#172554" strokeOpacity="0.16" strokeWidth="0.9" />
 
       {/* Акценты: лаванда только точкой */}
       <circle cx="418" cy="452" r="4" fill="#e62a7b" opacity="0.95" />

@@ -36,16 +36,16 @@ export default function CheckupHorizon({ className = '' }: { className?: string 
     >
       <defs>
         <linearGradient id="horizon-aurora" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0" />
-          <stop offset="26%" stopColor="#13b5b0" stopOpacity="0.55" />
-          <stop offset="62%" stopColor="#0e9e99" stopOpacity="0.8" />
-          <stop offset="86%" stopColor="#5fd3ce" stopOpacity="0.7" />
+          <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0" />
+          <stop offset="26%" stopColor="#1e3a8a" stopOpacity="0.55" />
+          <stop offset="62%" stopColor="#172554" stopOpacity="0.8" />
+          <stop offset="86%" stopColor="#4a67d0" stopOpacity="0.7" />
           <stop offset="100%" stopColor="#e62a7b" stopOpacity="0.35" />
         </linearGradient>
         <linearGradient id="horizon-depth" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e4f5f4" stopOpacity="0.2" />
-          <stop offset="40%" stopColor="#e4f5f4" stopOpacity="0.7" />
-          <stop offset="100%" stopColor="#e4f5f4" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#e8edf9" stopOpacity="0.2" />
+          <stop offset="40%" stopColor="#e8edf9" stopOpacity="0.7" />
+          <stop offset="100%" stopColor="#e8edf9" stopOpacity="0.95" />
         </linearGradient>
         <linearGradient id="horizon-fade-left" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
@@ -53,8 +53,8 @@ export default function CheckupHorizon({ className = '' }: { className?: string 
           <stop offset="52%" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="horizon-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#13b5b0" stopOpacity="0" />
+          <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#1e3a8a" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -79,17 +79,17 @@ export default function CheckupHorizon({ className = '' }: { className?: string 
       <line x1="250" y1={HORIZON} x2={W} y2={HORIZON} stroke="url(#horizon-aurora)" strokeWidth="1.2" opacity="0.7" />
 
       {/* Частицы */}
-      <g fill="#0e9e99">
+      <g fill="#172554">
         {NEAR.map((d, i) => (
           <circle key={`n${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
       </g>
-      <g fill="#5fd3ce">
+      <g fill="#4a67d0">
         {FAR.map((d, i) => (
           <circle key={`f${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
       </g>
-      <g fill="#9fd6d3">
+      <g fill="#9fb0d6">
         {DEEP.map((d, i) => (
           <circle key={`p${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}

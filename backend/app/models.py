@@ -108,9 +108,11 @@ class Analysis(Base):
     recommendations = Column(Text, nullable=False, default="[]")
     llm_text = Column(Text, nullable=True)
     bmi = Column(Float, nullable=True)
+    urgent = Column(Integer, nullable=True)
 
     __table_args__ = (
         CheckConstraint("risk_level IN ('green', 'yellow', 'red')", name="ck_analyses_risk"),
+        CheckConstraint("urgent IN (0, 1)"),
     )
 
 

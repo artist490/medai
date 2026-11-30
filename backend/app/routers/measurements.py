@@ -43,8 +43,8 @@ def _insert_and_analyze(
     db.execute(
         """
         INSERT INTO analyses (measurement_id, user_id, risk_level, source,
-                              findings, recommendations, llm_text, bmi)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                              findings, recommendations, llm_text, bmi, urgent)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             measurement_id,
@@ -56,6 +56,7 @@ def _insert_and_analyze(
             json.dumps({"summary": result["llm_summary"], "items": result["llm_items"]},
                        ensure_ascii=False) if result["llm_summary"] else None,
             result["bmi"],
+            int(result["urgent"]),
         ),
     )
     analysis = db.execute(
@@ -125,7 +126,7 @@ def list_measurements(
     rows = db.execute(
         """
         SELECT m.*, a.id AS a_id, a.measurement_id AS a_mid, a.created_at AS a_created,
-               a.risk_level, a.source, a.findings, a.recommendations, a.llm_text, a.bmi
+               a.risk_level, a.source, a.findings, a.recommendations, a.llm_text, a.bmi, a.urgent
         FROM measurements m
         LEFT JOIN analyses a ON a.measurement_id = m.id
         WHERE m.user_id = ?

@@ -10,7 +10,7 @@ const STATUS_COLORS: Record<string, string> = {
   normal: '#17a673',
   high: '#e39a2e',
   low: '#e39a2e',
-  unknown: '#13b5b0',
+  unknown: '#1e3a8a',
 }
 
 function fmtDate(iso: string): string {
@@ -82,23 +82,23 @@ export default function LabTrends() {
           <div className="h-[180px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                <CartesianGrid strokeDasharray="2 4" stroke="#083a36" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#9fb0ad' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#9fb0ad' }} tickLine={false} axisLine={false} width={42} />
+                <CartesianGrid strokeDasharray="2 4" stroke="#08173a" vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#9fa4b0' }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#9fa4b0' }} tickLine={false} axisLine={false} width={42} />
                 <Tooltip
                   formatter={(value: number | string) => [`${value}${unit ? ' ' + unit : ''}`, 'Значение']}
-                  labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
+                  labelStyle={{ color: '#bbbfc7', fontSize: 12 }}
                   itemStyle={{ color: '#0b2b45' }}
-                  contentStyle={{ borderRadius: 6, border: '1px solid #e1ebea', background: '#ffffff', fontSize: 12, boxShadow: 'none' }}
+                  contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', background: '#ffffff', fontSize: 12, boxShadow: 'none' }}
                 />
                 <Line
                   type="monotone"
                   dataKey="value"
-                  stroke="#13b5b0"
+                  stroke="#1e3a8a"
                   strokeWidth={1.6}
                   dot={({ cx, cy, payload }: { cx?: number; cy?: number; payload?: { status?: string } }) => {
                     if (cx === undefined || cy === undefined) return <g />
-                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#13b5b0'
+                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#1e3a8a'
                     return <circle cx={cx} cy={cy} r={4} fill={color} stroke="#ffffff" strokeWidth={1.5} />
                   }}
                   isAnimationActive={false}

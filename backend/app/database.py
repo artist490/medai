@@ -78,7 +78,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     findings       TEXT NOT NULL DEFAULT '[]',     -- JSON: статусы каждого показателя
     recommendations TEXT NOT NULL DEFAULT '[]',    -- JSON: базовые рекомендации правил
     llm_text       TEXT,                            -- текстовые рекомендации LLM (или NULL)
-    bmi            REAL
+    bmi            REAL,
+    urgent         INTEGER CHECK (urgent IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS doctor_notes (
@@ -335,6 +336,8 @@ def _migrate(db: sqlite3.Connection) -> None:
     anal_columns = {row["name"] for row in db.execute("PRAGMA table_info(analyses)").fetchall()}
     if "doctor_seen_at" not in anal_columns:
         db.execute("ALTER TABLE analyses ADD COLUMN doctor_seen_at TEXT")
+    if "urgent" not in anal_columns:
+        db.execute("ALTER TABLE analyses ADD COLUMN urgent INTEGER CHECK (urgent IN (0, 1))")
     doc_columns = {row["name"] for row in db.execute("PRAGMA table_info(documents)").fetchall()}
     if doc_columns and "ocr_status" not in doc_columns:
         for ddl in (

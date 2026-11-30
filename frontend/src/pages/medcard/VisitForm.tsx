@@ -38,7 +38,7 @@ export default function VisitForm({ editing, defaultReason, onDone, onCancel }: 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 bg-teal-bg/40 rounded-xl p-4 border border-[#e1ebea]">
+    <form onSubmit={submit} className="flex flex-col gap-3 bg-teal-bg/40 rounded-xl p-4 border border-[#e5e7eb]">
       <div className="text-sm font-extrabold text-teal-dark">
         {editing ? `Правка приёма от ${fmtDate(editing.created_at)}` : 'Новая запись на приём'}
       </div>
@@ -62,7 +62,7 @@ export default function VisitForm({ editing, defaultReason, onDone, onCancel }: 
       </div>
       {error && <div className="badge badge-red normal-case tracking-normal w-fit">{error}</div>}
       <div className="flex gap-2">
-        <button className="btn btn-gold btn-sm" disabled={busy || !complaints.trim()}>
+        <button className="btn btn-primary btn-sm" disabled={busy || !complaints.trim()}>
           {busy ? 'Отправляем…' : editing ? 'Сохранить правку' : 'Записаться'}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Отмена</button>

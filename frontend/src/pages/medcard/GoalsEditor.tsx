@@ -84,7 +84,7 @@ export default function GoalsEditor({ goals, onSaved, loaded = true }: {
       {error && (
         <div className="badge badge-red normal-case tracking-normal w-fit">{error}</div>
       )}
-      <button className="btn btn-gold w-fit" disabled={busy || !loaded}>
+      <button className="btn btn-primary w-fit" disabled={busy || !loaded}>
         {busy ? 'Сохраняем…' : 'Сохранить цели'}
       </button>
     </form>

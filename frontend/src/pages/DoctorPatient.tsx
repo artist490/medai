@@ -1,23 +1,22 @@
 // Карточка пациента: вкладки «Замеры», «Медкарта» (анкета + ИИ-сводка + печать)
 // и «Приёмы» (жалобы пациента к визиту, заключения врача).
 import { FormEvent, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import * as api from '../api'
 import { markSignalSeen } from '../api'
 import IndicatorCard from '../components/IndicatorCard'
 import { Summary } from '../components/Summary'
 import RiskBadge from '../components/RiskBadge'
 import { Icon } from '../components/Icon'
-import EmptyArt from '../components/EmptyArt'
-import ArtSlot from '../components/art/ArtSlot'
-import WaterDepth from '../components/art/WaterDepth'
 import AvatarPatient from '../components/AvatarPatient'
 import OcrText from '../components/OcrText'
+import { ALARM_KEYS } from '../components/AnamnesisSurvey'
 import { CardFormFields, CardView, defaultCardForm } from '../components/CardAnamnesis'
 import type { CardFormState } from '../components/CardAnamnesis'
 import RiskSystems from '../components/RiskSystems'
 import { Skeleton, SkeletonCard, SkeletonRows } from '../components/Skeleton'
 import { categoryLabel, DOC_CATEGORIES } from './medcard/shared'
+import '../styles/clinic-workspaces.css'
 import type { DoctorOrder, DocumentItem, Measurement, MedCard, OcrResult, SymptomNote, User, DoctorNote, Visit, VisitStatus } from '../types'
 
 const riskBadgeClass = {
@@ -49,13 +48,23 @@ const TABS: Array<{ key: Tab; label: string; icon: 'stethoscope' | 'care' | 'cal
 
 function shortDate(iso: string): string {
   const d = new Date(iso.replace(' ', 'T'))
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return Number.isNaN(d.getTime()) ? 'Дата не указана' : d.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
 }
 
 function fmtDate(iso: string): string {
   if (!iso) return '—'
   const [y, m, d] = iso.slice(0, 10).split('-')
   return `${d}.${m}.${y}`
+}
+
+function hasSurveyAlarm(card: MedCard | null) {
+  if (!card?.survey) return false
+  try {
+    const answers = JSON.parse(card.survey) as Record<string, unknown> | null
+    return Array.from(card.alarm_keys ?? ALARM_KEYS).some((key) => answers?.[key] === true)
+  } catch {
+    return false
+  }
 }
 
 function sexLabel(sex: User['sex']): string {
@@ -86,7 +95,7 @@ function NoteForm({ analysisId, onAdded }: { analysisId: number; onAdded: (n: Do
   }
 
   return (
-    <div className="flex flex-col gap-2 mt-3">
+    <div className="flex flex-col gap-2 mt-3 no-print">
       <textarea
         className="flip-input min-h-[64px]"
         placeholder="Комментарий пациенту: разбор показателей, что сделать дальше…"
@@ -96,7 +105,7 @@ function NoteForm({ analysisId, onAdded }: { analysisId: number; onAdded: (n: Do
         aria-label="Комментарий врача"
       />
       {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
-      <button className="btn btn-gold w-fit" disabled={busy || !text.trim()} onClick={submit}>
+      <button className="btn btn-primary w-fit" disabled={busy || !text.trim()} onClick={submit}>
         {busy ? 'Отправляем…' : 'Добавить комментарий'}
       </button>
     </div>
@@ -105,12 +114,14 @@ function NoteForm({ analysisId, onAdded }: { analysisId: number; onAdded: (n: Do
 
 // ---------- Вкладка «Замеры» (прежнее содержимое карточки) ----------
 
-function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMarkSeen }: {
+function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMarkSeen, signalBusy, signalError }: {
   items: Measurement[]
   selectedId: number | null
   setSelectedId: (id: number | null) => void
   onNoteAdded: (note: DoctorNote) => void
   onMarkSeen: (analysisId: number) => void
+  signalBusy: boolean
+  signalError: string
 }) {
   const selected = items.find((m) => m.id === selectedId) ?? null
   const a = selected?.analysis ?? null
@@ -128,18 +139,18 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
             {items.map((m) => (
               <button
                 key={m.id}
-                className="list-row w-full text-left"
+                className="clinic-measurement-row w-full text-left"
                 onClick={() => setSelectedId(m.id === selectedId ? null : m.id)}
                 aria-expanded={m.id === selectedId}
               >
-                <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
+                <span className="row-avatar clinic-patient-avatar" aria-hidden="true">
                   {m.recorded_at.slice(8, 10)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`list-row-title block text-[13.5px] font-medium tabular-nums ${m.id === selectedId ? 'text-[#0e9e99]' : 'text-ink'}`}>
-                    {shortDate(m.recorded_at)}
+                  <span className={`list-row-title block text-[13.5px] font-medium tabular-nums ${m.id === selectedId ? 'text-[#172554]' : 'text-ink'}`}>
+                    <time dateTime={m.recorded_at.replace(' ', 'T')}>{shortDate(m.recorded_at)}</time>
                   </span>
-                  <span className="block text-[12px] text-ink-soft truncate">
+                  <span className="block clinic-meta [overflow-wrap:anywhere]">
                     <Summary m={m} />
                   </span>
                 </span>
@@ -148,10 +159,10 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
                     {riskLabels[m.analysis.risk_level]}
                   </span>
                 ) : (
-                  <span className="text-[12px] text-ink-soft shrink-0">—</span>
+                  <span className="text-[12px] text-ink-soft shrink-0">Нет оценки</span>
                 )}
-                <span className="text-[12px] text-ink-soft shrink-0 w-[74px] text-right">
-                  {m.id === selectedId ? 'Свернуть' : 'Разобрать'}
+                <span className="clinic-meta">
+                  {m.id === selectedId ? 'Свернуть' : 'Открыть замер'}
                 </span>
               </button>
             ))}
@@ -159,23 +170,31 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
         )}
       </section>
 
+      {selected && !a && (
+        <section className="panel mt-3" aria-label="Замер без оценки">
+          <h2 className="clinic-section-title">Замер без оценки</h2>
+          <p className="clinic-meta mt-2"><time dateTime={selected.recorded_at.replace(' ', 'T')}>{shortDate(selected.recorded_at)}</time></p>
+          <p className="mt-2"><Summary m={selected} /></p>
+        </section>
+      )}
       {selected && a && (
-        <section className="panel flex flex-col gap-4">
+        <section className="panel mt-3 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-[15px] font-medium text-ink">Разбор замера</h2>
               <RiskBadge level={a.risk_level} />
               {a.risk_level === 'red' && !a.doctor_seen_at && (
-                <button className="btn btn-ghost btn-sm"
-                        onClick={() => onMarkSeen(a.id)}>
-                  Отметить разобранным
+                <button className="btn btn-ghost btn-sm no-print"
+                        disabled={signalBusy} onClick={() => onMarkSeen(a.id)}>
+                  {signalBusy ? 'Отмечаем…' : 'Отметить просмотренным'}
                 </button>
               )}
             </div>
 
-            <span className="text-[11.5px] text-ink-soft tabular-nums">анализ от {a.created_at.slice(0, 16)}</span>
+            <span className="text-[11.5px] text-ink-soft tabular-nums">анализ от {shortDate(a.created_at)}</span>
           </div>
 
+          {signalError && <p className="text-sm text-coral-dark" role="alert">{signalError}</p>}
           <div className="grid md:grid-cols-2 gap-3">
             {a.findings.map((f) => <IndicatorCard key={f.key} finding={f} />)}
           </div>
@@ -197,12 +216,7 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
                 ))}
               </div>
             ) : (
-              <div className="text-center py-5">
-                <EmptyArt className="mx-auto mb-3 opacity-70" />
-                <p className="text-[12.5px] text-ink-soft">
-                  Комментариев пока нет — ваш комментарий увидит пациент
-                </p>
-              </div>
+              <p className="clinic-meta">Комментариев пока нет. Добавленный комментарий увидит пациент.</p>
             )}
 
             <NoteForm analysisId={a.id} onAdded={onNoteAdded} />
@@ -264,15 +278,21 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
 
   if (editing) {
     return (
-      <form onSubmit={save} className="doc-block flex flex-col gap-4">
-        <h2 className="text-[15px] font-medium text-ink">Правка анкеты пациента</h2>
-        <CardFormFields form={form} setField={setField} />
-        {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
-        <div className="flex gap-2">
-          <button className="btn btn-ghost" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
-          <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Отмена</button>
+      <>
+        <form onSubmit={save} className="doc-block flex flex-col gap-4 no-print">
+          <h2 className="text-[15px] font-medium text-ink">Правка анкеты пациента</h2>
+          <CardFormFields form={form} setField={setField} />
+          {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Отмена</button>
+          </div>
+        </form>
+        <div className="hidden print:block">
+          <h3 className="clinic-section-title mb-3">Анкета-анамнез</h3>
+          <CardView card={card} alarmKeys={card.alarm_keys} />
         </div>
-      </form>
+      </>
     )
   }
 
@@ -282,11 +302,7 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
       <RiskSystems items={items} survey={card.survey} alarmKeys={card.alarm_keys} />
 
       {/* Сводка к приёму */}
-      <div className="doc-block relative overflow-hidden">
-        <ArtSlot slot="doctor-summary" variant="band" className="no-print">
-          <WaterDepth />
-        </ArtSlot>
-        <div className="relative flex flex-col gap-3">
+      <section className="doc-block">
         <h2 className="text-[15px] font-medium text-ink">Сводка к приёму</h2>
         {summaryBusy && <p className="text-[13px] text-ink-soft mt-3">Готовим сводку по данным пациента…</p>}
         {!summaryBusy && summary && (
@@ -297,25 +313,23 @@ function MedcardTab({ patientId, items, card, onCardSaved }: {
         )}
         {!summaryBusy && !summary && !summaryError && (
           <p className="text-[13px] text-ink-soft leading-relaxed mt-3">
-            Краткая выжимка: анамнез, жалобы, динамика показателей и на что обратить внимание.
+            Языковая модель обобщит анкету, последние замеры и записи о приёмах.
           </p>
         )}
         {summary && (
           <p className="text-[11.5px] text-ink-soft mt-3">
-            Сводка сформирована языковой моделью по обезличенным данным пациента.
+            Источник · языковая модель. Сверьте сводку с записями в медкарте.
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2 mt-4 no-print">
           <button className="btn btn-ghost btn-sm" disabled={summaryBusy} onClick={askSummary}>
             {summary ? 'Обновить сводку' : 'Сгенерировать сводку'}
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => window.print()}>Печать карточки</button>
         </div>
-        </div>
-      </div>
+      </section>
 
       {/* Анкета */}
-      <div className="doc-block">
+      <div id="psec-questionnaire" className="doc-block scroll-mt-32">
         <h2 className="text-[15px] font-medium text-ink mb-3">Анкета-анамнез</h2>
         <CardView card={card} alarmKeys={card.alarm_keys} />
         <div className="mt-4 no-print">
@@ -358,7 +372,7 @@ function CloseVisitForm({ visit, onDone }: { visit: Visit; onDone: (visit: Visit
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 bg-[#e7f0f0] rounded-md p-4 border border-line">
+    <form onSubmit={submit} className="no-print mt-3 flex flex-col gap-3 bg-[#e9eef2] rounded-md p-4 border border-line">
       <div className="text-[13px] font-medium text-ink">Принять пациента</div>
       <div>
         <label className="flip-label" htmlFor="cl-conclusion">Заключение</label>
@@ -373,7 +387,7 @@ function CloseVisitForm({ visit, onDone }: { visit: Visit; onDone: (visit: Visit
                   value={recommendations} onChange={(e) => setRecommendations(e.target.value)} />
       </div>
       {error && <div className="text-[12.5px] text-coral-dark">{error}</div>}
-      <button className="btn btn-ghost btn-sm w-fit" disabled={busy || !conclusion.trim()}>
+      <button className="btn btn-primary btn-sm w-fit" disabled={busy || !conclusion.trim()}>
         {busy ? 'Сохраняем…' : 'Завершить приём'}
       </button>
     </form>
@@ -421,7 +435,7 @@ function VisitsTab({ visits, onVisits }: {
                 {openId === v.id ? (
                   <CloseVisitForm visit={v} onDone={onDone} />
                 ) : (
-                  <button className="btn btn-ghost btn-sm mt-3" onClick={() => setOpenId(v.id)}>
+                  <button className="btn btn-ghost btn-sm mt-3 no-print" onClick={() => setOpenId(v.id)}>
                     Принять пациента
                   </button>
                 )}
@@ -534,23 +548,23 @@ function DocumentsDoctorTab({ patientId }: { patientId: string }) {
           Пациент ещё не загрузил ни одного документа.
         </div>
       ) : (
-        <div className="divide-y divide-[#e1ebea]">
+        <div className="divide-y divide-[#e5e7eb]">
           {docs.map((d) => (
             <div key={d.id} className="py-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="emoji-box"><Icon name="doc" size={18} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-medium text-ink truncate">{d.title}</div>
+                  <div className="text-[13.5px] font-medium text-ink [overflow-wrap:anywhere]">{d.title}</div>
                   <div className="text-xs text-ink-soft">
                     {categoryLabel(d.category)} · {fmtSize(d.size)} · {d.uploaded_at.slice(0, 16).replace('T', ' ')}
                   </div>
                 </div>
-                <button className="btn btn-ghost btn-sm" disabled={textBusy === d.id}
+                <button className="btn btn-ghost btn-sm no-print" disabled={textBusy === d.id}
                         onClick={() => showText(d)}
                         title="Показать распознанный текст">
                   {openDoc?.id === d.id ? 'Свернуть' : 'Текст'}
                 </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => download(d)}
+                <button className="btn btn-ghost btn-sm no-print" onClick={() => download(d)}
                         aria-label={'Скачать ' + d.title}>
                   <Icon name="download" size={16} />
                 </button>
@@ -660,8 +674,8 @@ function OrdersSection({ patientId }: { patientId: string }) {
         какой бланк загрузить в Документы.
       </p>
 
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2">
-        <div className="flex-1 min-w-[220px]">
+      <form onSubmit={create} className="no-print flex flex-wrap items-end gap-2">
+        <div className="flex-1 min-w-0 basis-52">
           <label className="flip-label" htmlFor="order-title">Что сдать</label>
           <input id="order-title" className="flip-input" maxLength={200} required
                  placeholder="Общий анализ крови, ТТГ…"
@@ -677,7 +691,7 @@ function OrdersSection({ patientId }: { patientId: string }) {
             ))}
           </select>
         </div>
-        <button className="btn btn-ghost" disabled={busy || !title.trim()}>
+        <button className="btn btn-primary" disabled={busy || !title.trim()}>
           {busy ? 'Создаём…' : 'Создать направление'}
         </button>
       </form>
@@ -694,7 +708,7 @@ function OrdersSection({ patientId }: { patientId: string }) {
                   {o.category && <> · «{categoryLabel(o.category)}»</>}
                 </div>
               </div>
-              <button className="btn btn-ghost btn-sm text-coral" onClick={() => cancel(o)}>
+              <button className="btn btn-ghost btn-sm text-coral no-print" onClick={() => cancel(o)}>
                 Отменить
               </button>
             </div>
@@ -718,6 +732,7 @@ function OrdersSection({ patientId }: { patientId: string }) {
 
 export default function DoctorPatient() {
   const { id } = useParams()
+  const { hash } = useLocation()
   const [patient, setPatient] = useState<User | null>(null)
   const [items, setItems] = useState<Measurement[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -725,6 +740,8 @@ export default function DoctorPatient() {
   const [cardLoading, setCardLoading] = useState(true)
   const [cardError, setCardError] = useState('')
   const [visits, setVisits] = useState<Visit[]>([])
+  const [signalError, setSignalError] = useState('')
+  const [signalBusy, setSignalBusy] = useState(false)
   const [error, setError] = useState('')
 
   function loadCard() {
@@ -741,8 +758,8 @@ export default function DoctorPatient() {
       .then((d) => {
         setPatient(d.patient)
         setItems(d.items)
-        // По умолчанию раскрываем последний замер с анализом
-        const first = d.items.find((m) => m.analysis)
+        const first = d.items.find((m) => m.analysis?.risk_level === 'red' && !m.analysis.doctor_seen_at)
+          ?? d.items.find((m) => m.analysis) ?? d.items[0]
         if (first) setSelectedId(first.id)
       })
       .catch((e) => setError(e instanceof Error ? e.message : 'Ошибка загрузки'))
@@ -750,6 +767,12 @@ export default function DoctorPatient() {
     api.fetchPatientVisits(id!).then((d) => setVisits(d.items)).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
+
+  useEffect(() => {
+    if (!patient || !hash.startsWith('#psec-') || (hash === '#psec-questionnaire' && !card)) return
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [patient, hash, card])
 
   if (error) {
     return (
@@ -770,6 +793,9 @@ export default function DoctorPatient() {
   }
 
   async function markSignal(aid: number) {
+    if (signalBusy) return
+    setSignalBusy(true)
+    setSignalError('')
     try {
       await markSignalSeen(aid)
       setItems((prev) => prev.map((m) => (
@@ -777,34 +803,67 @@ export default function DoctorPatient() {
           ? { ...m, analysis: { ...m.analysis, doctor_seen_at: new Date().toISOString() } }
           : m
       )))
-    } catch { /* не критично */ }
+    } catch (err) {
+      setSignalError(err instanceof Error ? err.message : 'Не удалось отметить сигнал')
+    } finally {
+      setSignalBusy(false)
+    }
   }
 
   const plannedCount = visits.filter((v) => v.status === 'planned').length
+  const pendingSignal = items.find((m) => m.analysis?.risk_level === 'red' && !m.analysis.doctor_seen_at)
+  const lastAssessed = items.find((m) => m.analysis)
+  const highlighted = pendingSignal ?? lastAssessed ?? items[0]
+  const assessment = highlighted?.analysis
+  const surveyAlarm = hasSurveyAlarm(card)
+  const next = pendingSignal || assessment?.risk_level === 'red'
+    ? { section: 'measurements', label: 'Разобрать замер' }
+    : surveyAlarm ? { section: 'questionnaire', label: 'Открыть опросник' }
+      : plannedCount > 0 ? { section: 'visits', label: 'Смотреть приёмы' }
+        : highlighted ? { section: 'measurements', label: 'Смотреть замеры' }
+          : { section: 'medcard', label: 'Открыть медкарту' }
 
   function onNoteAdded(note: DoctorNote) {
     setItems((prev) => prev.map((m) => (
       m.id === selectedId && m.analysis
-        ? { ...m, analysis: { ...m.analysis!, notes: [...(m.analysis.notes ?? []), note] } }
+        ? { ...m, analysis: { ...m.analysis, doctor_seen_at: m.analysis.doctor_seen_at ?? note.created_at, notes: [...(m.analysis.notes ?? []), note] } }
         : m
     )))
   }
 
   return (
-    <div className="flex flex-col gap-10 page-enter">
-      <header className="no-print pb-6 border-b border-line">
-        <Link to="/patients" className="quiet-link">
+    <div className="clinic-workspace clinic-patient-detail flex flex-col gap-7">
+      <header className="pb-5 border-b border-line">
+        <Link to="/patients" className="quiet-link no-print">
           <Icon name="chevron-left" size={13} /> К списку
         </Link>
-        <h1 className="page-title mt-3">{patient.name || '(без имени)'}</h1>
+        <h1 className="page-title mt-3 [overflow-wrap:anywhere]">{patient.name || 'Имя не указано'}</h1>
+        <div className="clinic-patient-overview mt-4">
+          <div>
+            {assessment ? <span className={`badge ${riskBadgeClass[assessment.risk_level]}`}>{riskLabels[assessment.risk_level]}</span>
+              : <span className="clinic-meta">{highlighted ? 'Нет оценки замера' : 'Нет замеров'}</span>}
+            {pendingSignal && <p className="clinic-meta mt-1">Сигнал ещё не просмотрен</p>}
+            {surveyAlarm && <p className="clinic-meta mt-1">В опроснике есть тревожные ответы</p>}
+          </div>
+          {highlighted && (
+            <div className="clinic-meta tabular-nums">
+              {pendingSignal && assessment ? 'Сигнал сформирован' : assessment ? 'Последний замер с оценкой' : 'Последний замер'}
+              <time className="block text-ink" dateTime={(pendingSignal && assessment ? assessment.created_at : highlighted.recorded_at).replace(' ', 'T')}>
+                {shortDate(pendingSignal && assessment ? assessment.created_at : highlighted.recorded_at)}
+              </time>
+            </div>
+          )}
+          <a href={`#psec-${next.section}`} className="btn btn-primary no-print w-fit"
+             onClick={() => { if (next.section === 'measurements' && highlighted) setSelectedId(highlighted.id) }}>{next.label}</a>
+        </div>
       </header>
 
       {/* Профиль: аватар + мета-строка */}
       <section className="flex flex-wrap items-center gap-x-8 gap-y-4">
-        <span className="doctor-avatar" style={{ width: 44, height: 44 }}>
+        <span className="row-avatar clinic-patient-avatar" aria-hidden="true">
           <AvatarPatient size={26} />
         </span>
-        <dl className="flex flex-wrap gap-x-8 gap-y-3 text-[13px]">
+        <dl className="min-w-0 flex flex-wrap gap-x-8 gap-y-3 text-[13px] [overflow-wrap:anywhere]">
           <div>
             <dt className="text-[11px] text-ink-soft">Email</dt>
             <dd className="text-ink mt-0.5">{patient.email}</dd>
@@ -849,20 +908,23 @@ export default function DoctorPatient() {
         ))}
       </nav>
 
-      <section id="psec-measurements" className="scroll-mt-24">
+      <section id="psec-measurements" className="scroll-mt-32">
         <MeasurementsTab
           items={items}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
           onNoteAdded={onNoteAdded}
-          onMarkSeen={(aid: number) => markSignal(aid)}
+          onMarkSeen={markSignal}
+          signalBusy={signalBusy}
+          signalError={signalError}
         />
       </section>
 
-      <section id="psec-medcard" className="scroll-mt-24">
-        <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
-          Медкарта
-        </h2>
+      <section id="psec-medcard" className="scroll-mt-32">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
+          <h2 className="clinic-section-title">Медкарта</h2>
+          {card && !cardLoading && !cardError && <button className="btn btn-ghost no-print" onClick={() => window.print()}>Печать карточки</button>}
+        </div>
         <div className="mt-6">
           {(cardLoading || cardError || !card) && (
             <>
@@ -886,7 +948,7 @@ export default function DoctorPatient() {
         </div>
       </section>
 
-      <section id="psec-visits" className="scroll-mt-24">
+      <section id="psec-visits" className="scroll-mt-32">
         <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Приёмы
         </h2>
@@ -895,7 +957,7 @@ export default function DoctorPatient() {
         </div>
       </section>
 
-      <section id="psec-documents" className="scroll-mt-24">
+      <section id="psec-documents" className="scroll-mt-32">
         <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Документы
         </h2>

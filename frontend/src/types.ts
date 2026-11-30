@@ -62,6 +62,7 @@ export interface Analysis {
   measurement_id: number
   created_at: string
   risk_level: RiskLevel
+  urgent?: boolean | null
   source: string
   findings: Finding[]
   recommendations: string[]

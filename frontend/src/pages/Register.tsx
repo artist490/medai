@@ -2,12 +2,13 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { useAuth } from '../auth'
-import { Icon } from '../components/Icon'
-import { Skeleton } from '../components/Skeleton'
 import { brand } from '../brand'
-import AuthAside from '../components/AuthAside'
+import { Icon } from '../components/Icon'
 import BrandLockup from '../components/BrandLockup'
 import type { Branch } from '../types'
+
+type RegisterField = 'first-name' | 'last-name' | 'email' | 'branch' | 'invite'
+type RegisterError = { message: string; field?: RegisterField }
 
 export default function Register() {
   const [lastName, setLastName] = useState('')
@@ -17,47 +18,77 @@ export default function Register() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [inviteCode, setInviteCode] = useState('')
+  const [inviteOpen, setInviteOpen] = useState(false)
   const [branches, setBranches] = useState<Branch[]>([])
   const [branchId, setBranchId] = useState('')
   const [branchesLoading, setBranchesLoading] = useState(true)
   const [branchesError, setBranchesError] = useState('')
-  const [error, setError] = useState('')
+  const [branchRequest, setBranchRequest] = useState(0)
+  const [error, setError] = useState<RegisterError | null>(null)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const { user, loading, setUser } = useAuth()
 
-  // Хуки — строго до условных выходов (Rules of Hooks)
-  function loadBranches() {
-    setBranchesLoading(true)
-    setBranchesError('')
-    api.fetchBranches()
-      .then((d) => setBranches(d.items))
-      .catch(() => setBranchesError('Не удалось загрузить список филиалов'))
-      .finally(() => setBranchesLoading(false))
-  }
-
   useEffect(() => {
-    loadBranches()
-  }, [])
+    let active = true
+    api.fetchBranches()
+      .then(({ items }) => {
+        if (!active) return
+        setBranches(items)
+        if (!items.length) setBranchesError('Список филиалов пока пуст.')
+      })
+      .catch(() => {
+        if (active) setBranchesError('Не удалось загрузить список филиалов.')
+      })
+      .finally(() => {
+        if (active) setBranchesLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [branchRequest])
 
   if (loading) {
     return (
-      <div className="min-h-screen grid place-items-center">
-        <div className="text-sm text-ink-soft" role="status">Загрузка…</div>
-      </div>
+      <main className="access-loading">
+        <p role="status">Загрузка…</p>
+      </main>
     )
   }
   if (user) return <Navigate to="/" replace />
 
-  async function submit(e: FormEvent) {
+  function retryBranches() {
+    setBranchesLoading(true)
+    setBranchesError('')
+    setBranchRequest((request) => request + 1)
+  }
+
+  function clearFieldError(field: RegisterField) {
+    if (error?.field === field) setError(null)
+  }
+
+  function fieldError(field: RegisterField) {
+    return error?.field === field ? `${field}-error` : undefined
+  }
+
+  function renderFieldError(field: RegisterField) {
+    return error?.field === field && (
+      <p id={`${field}-error`} role="alert" className="access-error">{error.message}</p>
+    )
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    setError('')
-    if (!lastName.trim() || !firstName.trim()) {
-      setError('Укажите фамилию и имя')
-      return
-    }
-    if (!branchId) {
-      setError('Выберите филиал клиники')
+    setError(null)
+    if (branchesLoading || branchesError) return
+    let missing: (RegisterError & { field: RegisterField }) | undefined
+    if (!lastName.trim()) missing = { field: 'last-name', message: 'Укажите фамилию.' }
+    else if (!firstName.trim()) missing = { field: 'first-name', message: 'Укажите имя.' }
+    else if (!branchId) missing = { field: 'branch', message: 'Выберите филиал клиники.' }
+    if (missing) {
+      setError(missing)
+      const field = e.currentTarget.elements.namedItem(missing.field)
+      if (field instanceof HTMLElement) field.focus()
       return
     }
     setBusy(true)
@@ -65,193 +96,250 @@ export default function Register() {
       const user = await api.register(
         email.trim(), password,
         firstName.trim(), lastName.trim(), middleName.trim(),
-        inviteCode.trim() || undefined, Number(branchId), phone.trim() || undefined,
+        (inviteOpen && inviteCode.trim()) || undefined, Number(branchId), phone.trim() || undefined,
       )
       setUser(user)
       navigate('/')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка регистрации')
+      const message = err instanceof Error ? err.message : 'Ошибка регистрации'
+      const status = err instanceof Error && 'status' in err ? err.status : undefined
+      let field: RegisterField | undefined
+      if (status === 409) field = 'email'
+      if (status === 422 && message.includes('кода приглашения')) field = 'invite'
+      if (status === 422 && message.includes('Код приглашения')) field = 'invite'
+      if (status === 422 && message === 'Филиал не найден') field = 'branch'
+      if (field === 'invite') setInviteOpen(true)
+      setError({ message, field })
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-panel">
-        <div className="auth-form">
-          <div className="auth-brand">
-            <BrandLockup />
-          </div>
+    <main className="access-page access-page--register" aria-labelledby="access-title">
+      <section className="access-card">
+        <BrandLockup />
 
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Создать аккаунт</h1>
-            <p className="text-[13px] text-ink-soft mt-1">
-              Привяжем вас к филиалу — нормы и врачи будут из вашего города.
-            </p>
-          </div>
+        <header className="access-heading">
+          <h1 id="access-title">Создать аккаунт</h1>
+        </header>
 
-          <form onSubmit={submit} className="flex flex-col gap-4 mt-2">
-            {error && (
-              <div
-                role="alert"
-                className="text-[12.5px] text-coral-dark bg-[#fdeaf1] border border-[#e62a7b] rounded-md px-3 py-2"
-              >
-                {error}
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="flip-label" htmlFor="last-name">Фамилия</label>
+        <form onSubmit={submit} className="access-form access-form--register">
+          <fieldset className="access-group">
+            <legend>Личные данные</legend>
+            <div className="access-fields access-fields--paired">
+              <div className="access-field">
+                <label htmlFor="last-name">Фамилия</label>
                 <input
                   id="last-name"
+                  name="last-name"
                   className="flip-input"
                   required
                   autoComplete="family-name"
-                  placeholder="Иванов"
+                  aria-invalid={Boolean(fieldError('last-name')) || undefined}
+                  aria-describedby={fieldError('last-name')}
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => {
+                    setLastName(e.target.value)
+                    clearFieldError('last-name')
+                  }}
                 />
+                {renderFieldError('last-name')}
               </div>
-              <div>
-                <label className="flip-label" htmlFor="first-name">Имя</label>
+              <div className="access-field">
+                <label htmlFor="first-name">Имя</label>
                 <input
                   id="first-name"
+                  name="first-name"
                   className="flip-input"
                   required
                   autoComplete="given-name"
-                  placeholder="Иван"
+                  aria-invalid={Boolean(fieldError('first-name')) || undefined}
+                  aria-describedby={fieldError('first-name')}
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => {
+                    setFirstName(e.target.value)
+                    clearFieldError('first-name')
+                  }}
+                />
+                {renderFieldError('first-name')}
+              </div>
+              <div className="access-field">
+                <label htmlFor="middle-name">
+                  Отчество <span className="access-optional">(если есть)</span>
+                </label>
+                <input
+                  id="middle-name"
+                  name="middle-name"
+                  className="flip-input"
+                  autoComplete="additional-name"
+                  value={middleName}
+                  onChange={(e) => setMiddleName(e.target.value)}
                 />
               </div>
+              <div className="access-field">
+                <label htmlFor="phone">
+                  Телефон <span className="access-optional">(необязательно)</span>
+                </label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  className="flip-input"
+                  aria-describedby="phone-hint"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+                <p id="phone-hint" className="access-hint">Чтобы филиал мог с вами связаться.</p>
+              </div>
             </div>
+          </fieldset>
 
-            <div>
-              <label className="flip-label" htmlFor="middle-name">
-                Отчество <span className="text-ink-soft font-normal">(если есть)</span>
-              </label>
-              <input
-                id="middle-name"
-                className="flip-input"
-                autoComplete="additional-name"
-                placeholder="Иванович"
-                value={middleName}
-                onChange={(e) => setMiddleName(e.target.value)}
-              />
+          <fieldset className="access-group">
+            <legend>Данные для входа</legend>
+            <div className="access-fields access-fields--paired">
+              <div className="access-field">
+                <label htmlFor="email">Электронная почта</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  className="flip-input"
+                  aria-invalid={Boolean(fieldError('email')) || undefined}
+                  aria-describedby={fieldError('email')}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    clearFieldError('email')
+                  }}
+                />
+                {renderFieldError('email')}
+              </div>
+              <div className="access-field">
+                <label htmlFor="password">Пароль</label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  minLength={12}
+                  autoComplete="new-password"
+                  className="flip-input"
+                  aria-describedby="password-hint"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <p id="password-hint" className="access-hint">Минимум 12 символов.</p>
+              </div>
             </div>
+          </fieldset>
 
-            <div>
-              <label className="flip-label" htmlFor="phone">
-                Телефон <span className="text-ink-soft font-normal">(если хотите, чтобы филиал мог позвонить)</span>
-              </label>
-              <input
-                id="phone"
-                type="tel"
-                autoComplete="tel"
-                className="flip-input"
-                placeholder="+7 (___) ___-__-__"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
+          <fieldset className="access-group">
+            <legend>Филиал</legend>
+            <div className="access-fields">
+              <div className="access-field">
+                <label htmlFor="branch">Город филиала</label>
+                <select
+                  id="branch"
+                  name="branch"
+                  required
+                  disabled={branchesLoading || Boolean(branchesError)}
+                  className="flip-input"
+                  aria-invalid={Boolean(fieldError('branch')) || undefined}
+                  aria-describedby={['branch-hint', branchesError && 'branch-load-error', fieldError('branch')].filter(Boolean).join(' ')}
+                  value={branchId}
+                  onChange={(e) => {
+                    setBranchId(e.target.value)
+                    clearFieldError('branch')
+                  }}
+                >
+                  <option value="">
+                    {branchesLoading ? 'Загружаем…' : branchesError ? 'Список недоступен' : 'Выберите город'}
+                  </option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>{b.city}</option>
+                  ))}
+                </select>
+                <p id="branch-hint" className="access-hint">
+                  Выберите филиал, в котором обслуживаетесь. В кабинете появятся его контакты для записи на приём.
+                </p>
+                {branchesLoading && (
+                  <p role="status" className="access-hint">Загружаем список филиалов…</p>
+                )}
+                {branchesError && (
+                  <div className="access-retry">
+                    <p id="branch-load-error" role="alert" className="access-error">{branchesError}</p>
+                    <button type="button" className="btn btn-ghost" onClick={retryBranches}>Повторить</button>
+                  </div>
+                )}
+                {renderFieldError('branch')}
+              </div>
             </div>
+          </fieldset>
 
-            <div>
-              <label className="flip-label" htmlFor="email">Email</label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                className="flip-input"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="flip-label" htmlFor="password">Пароль</label>
-              <input
-                id="password"
-                type="password"
-                required
-                minLength={12}
-                autoComplete="new-password"
-                className="flip-input"
-                placeholder="Не короче 12 символов"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <div className="flip-hint">Минимум 12 символов.</div>
-            </div>
-
-            <div>
-              <label className="flip-label" htmlFor="branch">Филиал клиники</label>
-              <select
-                id="branch"
-                required
-                className="flip-input"
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-              >
-                <option value="">Выберите город</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.city}</option>
-                ))}
-              </select>
-              {branchesLoading && (
-                <div className="flex items-center gap-2 mt-2" aria-busy>
-                  <Skeleton w={80} h={10} />
-                  <span className="text-[11.5px] text-ink-soft">Загружаем филиалы…</span>
-                </div>
-              )}
-              {branchesError && (
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="text-[12px] text-coral-dark">{branchesError}</span>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={loadBranches}>Повторить</button>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="flip-label" htmlFor="invite">
-                Код приглашения <span className="text-ink-soft font-normal">(для сотрудников)</span>
-              </label>
-              <input
-                id="invite"
-                type="text"
-                className="flip-input"
-                placeholder="Выдаёт администратор клиники"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
-              />
-              <div className="flip-hint">С ним аккаунт станет кабинетом врача.</div>
-            </div>
-
-            <button className="btn btn-gold w-full mt-1" disabled={busy}>
-              {busy ? 'Создаём…' : 'Создать аккаунт'}
-              {!busy && <Icon name="arrow" size={15} />}
+          <div className="access-disclosure">
+            <button
+              type="button"
+              className="access-disclosure-toggle"
+              aria-expanded={inviteOpen}
+              aria-controls="employee-code"
+              onClick={() => {
+                setInviteOpen(!inviteOpen)
+                if (inviteOpen) clearFieldError('invite')
+              }}
+            >
+              <Icon name="chevron" size={16} />
+              У меня есть код сотрудника
             </button>
-          </form>
+            <div id="employee-code" hidden={!inviteOpen}>
+              <div className="access-field">
+                <label htmlFor="invite">Код приглашения</label>
+                <input
+                  id="invite"
+                  name="invite-code"
+                  className="flip-input"
+                  disabled={!inviteOpen}
+                  aria-invalid={Boolean(fieldError('invite')) || undefined}
+                  aria-describedby={fieldError('invite') ? 'invite-hint invite-error' : 'invite-hint'}
+                  value={inviteCode}
+                  onChange={(e) => {
+                    setInviteCode(e.target.value)
+                    clearFieldError('invite')
+                  }}
+                />
+                <p id="invite-hint" className="access-hint">
+                  Клиника выдаёт этот код для регистрации кабинета врача.
+                </p>
+                {renderFieldError('invite')}
+              </div>
+            </div>
+          </div>
 
-          <p className="text-[13px] text-ink-soft">
-            Уже есть аккаунт?{' '}
-            <Link to="/login" className="text-teal-dark font-medium hover:underline underline-offset-2">
-              Войти
-            </Link>
+          {error && !error.field && <p role="alert" className="access-error">{error.message}</p>}
+
+          <button
+            type="submit"
+            className="btn btn-primary access-submit"
+            disabled={busy || branchesLoading || Boolean(branchesError)}
+          >
+            {busy ? 'Создаём…' : 'Создать аккаунт'}
+          </button>
+        </form>
+
+        <p className="access-switch">
+          Уже есть аккаунт? <Link to="/login">Войти</Link>
+        </p>
+
+        <footer className="access-footer">
+          <p>
+            Телефон клиники{' '}
+            <a href={`tel:${brand.phone.replace(/[^0-9+]/g, '')}`}>{brand.phone}</a>
           </p>
-
-          <p className="auth-foot">
-            {brand.name} · {brand.site}
-            <br />
-            Сервис не заменяет консультацию врача.
-          </p>
-        </div>
-      </div>
-
-      <AuthAside />
-    </div>
+        </footer>
+      </section>
+    </main>
   )
 }

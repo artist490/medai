@@ -1,26 +1,43 @@
-// Чат с ИИ-ассистентом: DeepSeek через PlusVibe с инструментами над данными пользователя.
 import { useEffect, useRef, useState } from 'react'
 import * as api from '../api'
 import { useAuth } from '../auth'
 import { Icon } from '../components/Icon'
-import ArtSlot from '../components/art/ArtSlot'
-import AssistantEmblem from '../components/art/AssistantEmblem'
 import { Skeleton } from '../components/Skeleton'
 import type { ChatMessage } from '../types'
+import '../styles/clinic-workspaces.css'
 
-const PATIENT_CHIPS = [
-  'Как моё давление за последние замеры?',
-  'Что показывает последний разбор?',
-  'Как я сплю и сколько хожу в среднем за месяц?',
-  'Был ли у меня красный риск?',
-  'Объясни мои последние анализы',
+const PATIENT_SUGGESTIONS = [
+  { text: 'Сравни мои последние замеры давления.' },
+  { text: 'Объясни, что отмечено в последнем разборе замера.' },
+  { text: 'Объясни показатели из моего последнего распознанного бланка.', document: true },
 ]
-const DOCTOR_CHIPS = [
-  'Покажи пациентов, требующих внимания',
-  'Сколько пациентов в моём филиале?',
-  'Какие риски у моих пациентов?',
-  'Что в анализах пациента?',
+const DOCTOR_SUGGESTIONS = [
+  { text: 'Покажи последние тревожные сигналы по замерам в моём филиале.' },
+  { text: 'Сколько пациентов в моём филиале и у скольких есть замеры?' },
+  { text: 'Покажи распознанный текст бланка № … пациента № …', document: true },
 ]
+
+const SOURCE_LABELS: Record<string, string> = {
+  get_profile: 'профиль',
+  get_recent_measurements: 'замеры', search_measurements: 'замеры', get_patient_measurements: 'замеры',
+  get_last_analysis: 'разборы замеров', list_my_analyses: 'разборы замеров', get_patient_last_analysis: 'разборы замеров',
+  get_patient_analyses: 'разборы замеров', get_risk_history: 'история рисков', get_stats_summary: 'статистика замеров',
+  get_my_medcard: 'медкарта', get_patient_medcard: 'медкарта',
+  get_my_visits: 'приёмы', get_patient_visits: 'приёмы', get_doctor_notes: 'заметки врача', get_my_goals: 'цели',
+  list_my_documents: 'список документов', get_patient_documents: 'список документов',
+  read_my_document: 'распознанный текст бланка', get_patient_document: 'распознанный текст бланка',
+  get_my_lab_values: 'показатели из бланков', compare_my_lab_documents: 'сравнение бланков',
+  get_patients_overview: 'пациенты филиала', get_patients_needing_attention: 'тревожные сигналы',
+}
+
+const DOCUMENT_NOTICE = 'Если чтение документов включено, модель может запросить распознанный текст бланка. Перед отправкой сервер пытается удалить персональные поля из этого текста.'
+
+type Message = ChatMessage & { tools?: string[]; documentPrompt?: boolean; pending?: boolean }
+
+function messageDate(value: string) {
+  const date = new Date(value.replace(' ', 'T'))
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+}
 
 // Безопасный рендер markdown-ответа модели (только жирный и пункты;
 // React экранирует текст — XSS от содержимого модели исключён).
@@ -49,204 +66,171 @@ function Md({ text }: { text: string }) {
 
 export default function Chat() {
   const { user } = useAuth()
-  const [items, setItems] = useState<ChatMessage[]>([])
+  const isDoctor = user?.role === 'doctor'
+  const [items, setItems] = useState<Message[]>([])
   const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [documentPrompt, setDocumentPrompt] = useState(false)
+  const [busy, setBusy] = useState<'sending' | 'clearing' | null>(null)
   const [error, setError] = useState('')
+  const [historyError, setHistoryError] = useState('')
   const [historyLoading, setHistoryLoading] = useState(true)
   const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   function loadHistory() {
     setHistoryLoading(true)
-    setError('')
+    setHistoryError('')
     api.fetchChatHistory()
-      .then((d) => setItems(d.items))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Не удалось загрузить историю'))
+      .then((result) => setItems(result.items))
+      .catch((err) => setHistoryError(err instanceof Error ? err.message : 'Не удалось загрузить историю'))
       .finally(() => setHistoryLoading(false))
   }
 
+  useEffect(loadHistory, [])
   useEffect(() => {
-    loadHistory()
-  }, [])
-
-  useEffect(() => {
-    // Пустое состояние не прокручиваем: иначе эмблема и заголовок уезжают за верх
-    if (items.length === 0) return
-    boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: 'smooth' })
+    if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight
   }, [items, busy])
 
-  async function send(text: string) {
-    const message = text.trim()
-    if (!message || busy) return
+  async function send() {
+    const message = input.trim()
+    if (!message || busy || historyLoading || historyError) return
     setError('')
-    setBusy(true)
-    setInput('')
-    // мгновенно показываем сообщение пользователя
+    setBusy('sending')
+    const pendingId = -Date.now()
     setItems((prev) => [...prev, {
-      id: Date.now(), role: 'user', content: message,
-      created_at: new Date().toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }),
+      id: pendingId, role: 'user', content: message, documentPrompt, pending: true,
+      created_at: new Date().toISOString(),
     }])
     try {
       const reply = await api.sendChat(message)
-      setItems((prev) => [...prev, {
-        id: Date.now() + 1, role: 'assistant', content: reply.reply,
-        created_at: new Date().toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }),
+      setItems((prev) => [...prev.map((item) => item.id === pendingId ? { ...item, pending: false } : item), {
+        id: pendingId - 1, role: 'assistant', content: reply.reply, tools: reply.tools_used,
+        created_at: new Date().toISOString(),
       }])
+      setInput('')
+      setDocumentPrompt(false)
     } catch (err) {
-      setInput(message)
-      setError(err instanceof Error ? err.message : 'Ошибка чата')
+      setItems((prev) => prev.filter((item) => item.id !== pendingId))
+      setError(err instanceof Error ? err.message : 'Не удалось отправить сообщение')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   async function clear() {
-    if (busy || !window.confirm('Очистить всю переписку с ИИ?')) return
+    if (busy || !window.confirm('Удалить историю переписки из кабинета?')) return
     setError('')
-    setBusy(true)
+    setBusy('clearing')
     try {
       await api.clearChat()
       setItems([])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось очистить переписку')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
-  const chips = user?.role === 'doctor' ? DOCTOR_CHIPS : PATIENT_CHIPS
+  const suggestions = isDoctor ? DOCTOR_SUGGESTIONS : PATIENT_SUGGESTIONS
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-3xl h-[calc(100dvh-224px)] min-h-[400px] sm:h-auto sm:min-h-0">
-      <header className="shrink-0 pb-6 border-b border-line">
-        <h1 className="page-title">Ассистент</h1>
+    <div className="clinic-workspace flex flex-col gap-5 w-full max-w-3xl">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title">Ассистент</h1>
+          <p className="text-[15px] text-ink-soft mt-2">
+            {isDoctor ? 'Вопросы о пациентах вашего филиала и их замерах.' : 'Вопросы о ваших замерах, разборах и результатах анализов.'}
+          </p>
+        </div>
         {items.length > 0 && (
-          <button className="quiet-link no-print mt-3" onClick={clear} disabled={busy}>
-            <Icon name="trash" size={13} /> Очистить
+          <button className="btn btn-ghost" onClick={clear} disabled={!!busy}>
+            <Icon name="trash" size={15} /> {busy === 'clearing' ? 'Удаляем…' : 'Очистить историю'}
           </button>
         )}
       </header>
-
-      <p className="text-[11.5px] leading-relaxed text-ink-soft max-w-[74ch] shrink-0">
-        Ассистент видит {user?.role === 'doctor' ? 'данные пациентов вашего филиала' : 'ваши замеры и разборы'}.
-        Диагнозов не ставит. Не вводите ФИО, адреса и номера документов: текст уходит
-        внешней модели, контакты вырезаются автоматически.
-      </p>
-
-      {/* Лента сообщений */}
-      <div
-        ref={boxRef}
-        className="flex-1 min-h-[140px] sm:flex-none sm:min-h-[180px] flex flex-col gap-5 border-t border-line pt-6 sm:max-h-[54vh] overflow-y-auto pr-1"
-      >
+      <section className="panel flex min-w-0 flex-col gap-4" aria-label="Чат с ассистентом">
         {historyLoading && (
-          <div className="flex flex-col gap-3 py-2" aria-busy>
-            <Skeleton w="30%" h={11} />
+          <div className="flex flex-col gap-3 py-2" aria-busy="true" aria-label="Загружаем историю">
+            <Skeleton w="35%" h={11} />
             <Skeleton w="68%" h={34} r={6} />
-            <Skeleton w="52%" h={34} r={6} className="ml-auto" />
           </div>
         )}
-
-        {!historyLoading && items.length === 0 && error && (
-          <div className="flex flex-col items-center py-8 text-center">
-            <div className="text-[12.5px] text-coral-dark mb-3" role="alert">{error}</div>
-            <button className="btn btn-ghost" onClick={loadHistory}>Повторить</button>
+        {historyError && (
+          <div>
+            <p className="text-sm text-coral-dark mb-3" role="alert">{historyError}</p>
+            <button className="btn btn-ghost" onClick={loadHistory}>Повторить загрузку</button>
           </div>
         )}
-
-        {!historyLoading && items.length === 0 && !error && (
-          <div className="flex flex-col items-center justify-start py-6 text-center">
-            <ArtSlot slot="assistant-emblem" className="w-[112px] mx-auto mb-4 shrink-0">
-              <AssistantEmblem />
-            </ArtSlot>
-            <p className="text-[13.5px] font-medium text-ink">Переписки пока нет</p>
-            <p className="text-[12.5px] text-ink-soft max-w-[44ch] mt-1.5 leading-relaxed">
-              Спросите о показателях — ассистент сам поднимет нужные замеры, разборы
-              и текст распознанных анализов.
-            </p>
+        {!historyLoading && !historyError && items.length === 0 && (
+          <div>
+            <h2 className="clinic-section-title">Примеры вопросов</h2>
+            <ul className="mt-2 divide-y divide-line">
+              {suggestions.map((suggestion) => (
+                <li key={suggestion.text}>
+                  <button type="button" className="clinic-suggestion" disabled={!!busy}
+                          onClick={() => {
+                            setInput(suggestion.text)
+                            setDocumentPrompt(!!suggestion.document)
+                            inputRef.current?.focus()
+                          }}>
+                    <span>
+                      {suggestion.text}
+                      {suggestion.document && <span className="clinic-meta block">Запрос к распознанному бланку</span>}
+                    </span>
+                    <Icon name="chevron" size={16} className="shrink-0" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-
-        {items.map((m) => (
-          <div key={m.id} className={`flex items-start gap-2.5 ${m.role === 'user' ? 'justify-end' : ''}`}>
-            {m.role === 'assistant' && <span className="ai-avatar mt-0.5"><Icon name="sparkle" size={14} /></span>}
-            <div
-              className={`max-w-[85%] px-3.5 py-2.5 text-[13.5px] leading-relaxed ${
-                m.role === 'user'
-                  ? 'chat-bubble-user text-white'
-                  : 'chat-bubble-ai text-ink'
-              }`}
-            >
-              <Md text={m.content} />
-              <div className={`mt-1.5 text-[10.5px] tabular-nums ${m.role === 'user' ? 'text-white/70' : 'text-ink-soft'}`}>
-                {m.created_at.slice(5, 16)}
-              </div>
-            </div>
-          </div>
-        ))}
-
-        {busy && (
-          <div className="flex items-start gap-2.5" aria-busy="true" aria-live="polite">
-            <span className="ai-avatar ai-avatar--pulsing"><Icon name="sparkle" size={14} /></span>
-            <div className="chat-bubble-ai px-3.5 py-3 flex items-center gap-1.5">
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="ml-2 text-[11.5px] text-ink-soft">Смотрит данные…</span>
-            </div>
+        {items.length > 0 && (
+          <div ref={boxRef} className="clinic-chat-history" role="log" aria-label="Переписка" tabIndex={0}>
+            {items.map((message) => {
+              const isUser = message.role === 'user'
+              const sources = [...new Set(message.tools?.map((tool) => SOURCE_LABELS[tool]).filter(Boolean))]
+              return (
+                <article key={message.id} className={`clinic-message${isUser ? ' clinic-message--user' : ''}`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
+                    <span className="text-sm font-semibold text-ink">{isUser ? 'Вы' : 'ИИ-ассистент'}</span>
+                    <time className="clinic-meta tabular-nums" dateTime={message.created_at.replace(' ', 'T')}>{messageDate(message.created_at)}</time>
+                  </div>
+                  <Md text={message.content} />
+                  {message.documentPrompt && <p className="clinic-meta mt-2">Запрос к распознанному бланку</p>}
+                  {message.pending && <p className="clinic-meta mt-2">Отправляется…</p>}
+                  {sources.length > 0 && <p className="clinic-meta border-t border-line mt-2 pt-2">Запросы к данным · {sources.join(', ')}</p>}
+                </article>
+              )
+            })}
+            {busy === 'sending' && <p className="clinic-meta" role="status">Ожидаем ответ…</p>}
           </div>
         )}
-      </div>
+        {error && <p className="text-sm text-coral-dark" role="alert">{error}</p>}
 
-      {error && items.length > 0 && (
-        <div className="text-[12.5px] text-coral-dark" role="alert" aria-live="polite">{error}</div>
-      )}
-
-      {/* Подсказки: pill-чипы в тон карточкам */}
-      <div className="shrink-0 flex flex-wrap gap-2">
-        {chips.map((c) => (
-          <button
-            key={c}
-            className="chip-btn text-left disabled:opacity-40"
-            onClick={() => send(c)}
-            disabled={busy}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
-      {/* Ввод */}
-      <div className="shrink-0">
-        <form
-          className="flex items-end gap-2 composer-card"
-          aria-busy={busy}
-          onSubmit={(e) => { e.preventDefault(); send(input) }}
-        >
-          <textarea
-            className="flip-input flex-1 resize-none"
-            aria-label="Сообщение ассистенту"
-            rows={1}
-            placeholder="Спросите о показателях…"
-            value={input}
-            maxLength={2000}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                send(input)
-              }
-            }}
-          />
-          <button
-            className="btn btn-gold shrink-0 !min-h-[40px] !w-[40px] !px-0 rounded-full"
-            aria-label="Отправить сообщение"
-            aria-busy={busy}
-            disabled={busy || !input.trim()}
-          >
-            <Icon name="send" size={15} />
-          </button>
+        <form className="flex flex-col gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); void send() }}>
+          <label htmlFor="chat-input" className="flip-label">Сообщение ассистенту</label>
+          <p className="clinic-meta" id="chat-notice">Ассистент не ставит диагнозы. Не вводите ФИО, контакты и номера личных документов.</p>
+          <p className="clinic-meta" id="chat-transfer">Когда ИИ включён, недавние сообщения и запрошенные данные передаются настроенному провайдеру.</p>
+          <p className="clinic-meta" id="chat-document-notice">
+            {documentPrompt ? DOCUMENT_NOTICE : 'При включённом чтении документов модель может запросить распознанный текст бланка.'}
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <textarea id="chat-input" ref={inputRef} className="flip-input grow basis-56 min-w-0 resize-y"
+                      rows={2} value={input} maxLength={2000} readOnly={!!busy}
+                      aria-describedby="chat-notice chat-transfer chat-document-notice"
+                      onChange={(e) => { setInput(e.target.value); if (!e.target.value.trim()) setDocumentPrompt(false) }} />
+            <button className="btn btn-primary shrink-0" disabled={!!busy || historyLoading || !!historyError || !input.trim()}>
+              <Icon name="send" size={15} /> Отправить
+            </button>
+          </div>
         </form>
-      </div>
+        <details className="clinic-meta">
+          <summary className="cursor-pointer text-teal-dark">Как обрабатывается переписка</summary>
+          <p className="mt-2">Сообщения сохраняются в кабинете. По умолчанию используется DeepSeek через PlusVibe.</p>
+          <p className="mt-2">{DOCUMENT_NOTICE} Модель также может получить названия документов и извлечённые показатели.</p>
+          <p className="mt-2">Кнопка очистки удаляет историю из кабинета. Сроки хранения у провайдера здесь не подтверждены.</p>
+        </details>
+      </section>
     </div>
   )
 }
