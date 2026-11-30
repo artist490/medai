@@ -35,14 +35,14 @@ export default function AssistantEmblem({ className = '' }: { className?: string
     >
       <defs>
         <radialGradient id="emblem-body" cx="42%" cy="36%" r="68%">
-          <stop offset="0%" stopColor="#0d5b56" stopOpacity="0.85" />
-          <stop offset="62%" stopColor="#064743" stopOpacity="0.6" />
-          <stop offset="100%" stopColor="#012624" stopOpacity="0.1" />
+          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.85" />
+          <stop offset="62%" stopColor="#5fd3ce" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.1" />
         </radialGradient>
         <radialGradient id="emblem-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#22b3a6" stopOpacity="0.28" />
-          <stop offset="70%" stopColor="#22b3a6" stopOpacity="0.06" />
-          <stop offset="100%" stopColor="#012624" stopOpacity="0" />
+          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.28" />
+          <stop offset="70%" stopColor="#13b5b0" stopOpacity="0.06" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -50,29 +50,29 @@ export default function AssistantEmblem({ className = '' }: { className?: string
       <circle cx={C} cy={C} r={R} fill="url(#emblem-body)" />
 
       {/* Внешний контур: держит силуэт, когда точек мало на печати */}
-      <circle cx={C} cy={C} r={R} fill="none" stroke="#cbfffc" strokeOpacity="0.18" strokeWidth="0.9" />
-      <circle cx={C} cy={C} r={R + 14} fill="none" stroke="#cbfffc" strokeOpacity="0.08" strokeWidth="0.8" />
+      <circle cx={C} cy={C} r={R} fill="none" stroke="#0e9e99" strokeOpacity="0.18" strokeWidth="0.9" />
+      <circle cx={C} cy={C} r={R + 14} fill="none" stroke="#0e9e99" strokeOpacity="0.08" strokeWidth="0.8" />
 
       {/* Оболочка из частиц */}
-      <g fill="#9fe9e1">
+      <g fill="#5fd3ce">
         {HALO.map((d, i) => (
           <circle key={`h${i}`} cx={d.x} cy={d.y} r={d.r * 0.8} opacity={d.o * 0.55} />
         ))}
       </g>
-      <g fill="#cbfffc">
+      <g fill="#0e9e99">
         {CLOUD.map((d, i) => (
           <circle key={`c${i}`} cx={d.x} cy={d.y} r={d.r} opacity={d.o} />
         ))}
       </g>
 
       {/* Крест здоровья */}
-      <path d={CROSS} fill="none" stroke="#edfffe" strokeOpacity="0.6" strokeWidth="1.8" strokeLinejoin="round" />
-      <g fill="#fde9ff">
+      <path d={CROSS} fill="none" stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1.8" strokeLinejoin="round" />
+      <g fill="#e62a7b">
         {CROSS_DOTS.map(([x, y]) => (
           <circle key={`x${x}-${y}`} cx={x} cy={y} r="4.2" />
         ))}
       </g>
-      <g fill="#cbfffc" opacity="0.8">
+      <g fill="#0e9e99" opacity="0.8">
         <circle cx="200" cy="174" r="1.7" />
         <circle cx="200" cy="226" r="1.7" />
         <circle cx="174" cy="200" r="1.7" />
@@ -80,7 +80,7 @@ export default function AssistantEmblem({ className = '' }: { className?: string
       </g>
 
       {/* Ядро — единственная светлая точка в центре */}
-      <circle cx={C} cy={C} r="6" fill="#fde9ff" opacity="0.92" />
+      <circle cx={C} cy={C} r="6" fill="#e62a7b" opacity="0.92" />
     </svg>
   )
 }

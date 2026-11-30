@@ -40,10 +40,10 @@ const PIN_HTML =
   '<style>@keyframes bmpulse{0%{transform:scale(.5);opacity:.85}100%{transform:scale(2);opacity:0}}</style>' +
   '<div style="position:relative;width:26px;height:34px">' +
   '<div style="position:absolute;left:-8px;top:-8px;width:26px;height:26px;border-radius:50%;' +
-  'background:rgba(203,255,252,.3);animation:bmpulse 1.8s ease-out infinite"></div>' +
+  'background:rgba(19,181,176,.35);animation:bmpulse 1.8s ease-out infinite"></div>' +
   '<div style="position:absolute;left:0;top:0;width:26px;height:26px;background:#0b9d94;' +
-  'border:2px solid #edfffe;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></div>' +
-  '<div style="position:absolute;left:9px;top:8px;width:8px;height:8px;background:#fde9ff;border-radius:50%"></div></div>'
+  'border:2px solid #ffffff;border-radius:50% 50% 50% 0;transform:rotate(-45deg)"></div>' +
+  '<div style="position:absolute;left:9px;top:8px;width:8px;height:8px;background:#ffffff;border-radius:50%"></div></div>'
 
 // Меридианы и параллели: на глобусе дают масштаб и «картографичность».
 // Рисуются под сушей, поэтому видны только над океаном — как на морской карте.
@@ -72,8 +72,8 @@ function makeIconImage(color: string): ImageData {
   c.width = c.height = 48
   const ctx = c.getContext('2d')!
   ctx.beginPath(); ctx.arc(24, 24, 21, 0, Math.PI * 2)
-  ctx.fillStyle = '#003734'; ctx.fill()
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(203,255,252,.28)'; ctx.stroke()
+  ctx.fillStyle = '#ffffff'; ctx.fill()
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(19,181,176,.3)'; ctx.stroke()
   ctx.fillStyle = color
   ctx.lineCap = 'round'; ctx.lineWidth = 9
   ctx.beginPath(); ctx.moveTo(24, 14); ctx.lineTo(24, 34); ctx.stroke()
@@ -84,8 +84,8 @@ function makeIconImage(color: string): ImageData {
 // Иконки живут в стиле; после setStyle их нужно вернуть
 function addMapImages(map: MapLibreMap) {
   if (map.hasImage('med-cross')) return
-  map.addImage('med-cross', makeIconImage('#cbfffc'), { pixelRatio: 2 })
-  map.addImage('pharmacy', makeIconImage('#5fe3a1'), { pixelRatio: 2 })
+  map.addImage('med-cross', makeIconImage('#0e9e99'), { pixelRatio: 2 })
+  map.addImage('pharmacy', makeIconImage('#17a673'), { pixelRatio: 2 })
 }
 
 // Атмосфера глобуса тоже часть стиля: любой setStyle её сбрасывает
@@ -93,9 +93,9 @@ function addMapImages(map: MapLibreMap) {
 function applySky(map: MapLibreMap) {
   try {
     map.setSky({
-      'sky-color': '#00100f',
-      'horizon-color': '#0b6b62',
-      'fog-color': '#013b38',
+      'sky-color': '#eaf4f8',
+      'horizon-color': '#bfe6ea',
+      'fog-color': '#ffffff',
       'sky-horizon-blend': 0.6,
       'horizon-fog-blend': 0.55,
       'fog-ground-blend': 0.4,
@@ -155,10 +155,10 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
         // а городские огни — как биолюминесцентные точки
         paint: {
           'background-color': ['interpolate', ['linear'], ['zoom'],
-            0, '#00100f',
-            3, '#001817',
-            6, '#001f1e',
-            8.5, '#012624'],
+            0, '#dceef4',
+            3, '#e3f2f6',
+            6, '#ecf6f8',
+            8.5, '#f2fafb'],
         },
       },
 
@@ -166,7 +166,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'graticule', type: 'line', source: 'graticule',
         paint: {
-          'line-color': '#0c4a45',
+          'line-color': '#b9d6da',
           'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.6, 4, 1],
           'line-opacity': ['interpolate', ['linear'], ['zoom'], 3, 0.9, 5.5, 0],
         },
@@ -176,7 +176,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'world-land', type: 'fill', source: 'worldLand',
         paint: {
-          'fill-color': '#003734',
+          'fill-color': '#e4f2ee',
           'fill-opacity': ['interpolate', ['linear'], ['zoom'],
             0, 1, 5, 1, WORLD_FADE_END, 0],
         },
@@ -184,7 +184,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'world-borders', type: 'line', source: 'worldBorders',
         paint: {
-          'line-color': '#17635c',
+          'line-color': '#a8cdc9',
           'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 5, 0.9],
           'line-opacity': ['interpolate', ['linear'], ['zoom'],
             0, 0.95, 5, 0.95, WORLD_FADE_END, 0],
@@ -195,20 +195,20 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
       {
         id: 'landuse-green', type: 'fill', source: 'protomaps', 'source-layer': 'landuse',
         filter: ['==', kind, 'green'],
-        paint: { 'fill-color': tone('#004440', '#003f3a'), 'fill-opacity': threeD ? 0.7 : 0.6 },
+        paint: { 'fill-color': tone('#dcf1e6', '#cfeade'), 'fill-opacity': threeD ? 0.8 : 0.7 },
       },
 
       // Территории больниц и клиник — тил-подсветка
       {
         id: 'landuse-healthcare', type: 'fill', source: 'protomaps', 'source-layer': 'landuse',
         filter: ['==', kind, 'healthcare'],
-        paint: { 'fill-color': tone('#054842', '#03403b') },
+        paint: { 'fill-color': tone('#d5f1ef', '#c6e9e6') },
       },
 
       // Вода
       {
         id: 'water', type: 'fill', source: 'protomaps', 'source-layer': 'water',
-        paint: { 'fill-color': tone('#001b1a', '#001413') },
+        paint: { 'fill-color': tone('#cbe6f2', '#bcdceb') },
       },
 
       // Городская черта — тонкий пунктир
@@ -216,35 +216,35 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
         id: 'boundaries-city', type: 'line', source: 'protomaps', 'source-layer': 'boundaries',
         minzoom: 11,
         filter: ['in', kind, ['literal', ['city', 'settlement']]],
-        paint: { 'line-color': '#17635c', 'line-width': 1, 'line-dasharray': [2, 2] },
+        paint: { 'line-color': '#9ec6c3', 'line-width': 1, 'line-dasharray': [2, 2] },
       },
 
       // Casing под магистралями — контраст основных дорог
       {
         id: 'roads-casing', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['in', kind, ['literal', ['major_road', 'highway']]],
-        paint: { 'line-color': tone('#012624', '#011d1c'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 6] },
+        paint: { 'line-color': tone('#ffffff', '#f4fafb'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 6] },
       },
 
       {
         id: 'roads-minor', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['in', kind, ['literal', ['minor_road']]],
-        paint: { 'line-color': tone('#0a3f3a', '#083834'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 3.4] },
+        paint: { 'line-color': tone('#eef5f5', '#e7f1f2'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 15, 3.4] },
       },
       {
         id: 'roads-major', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'major_road'],
-        paint: { 'line-color': tone('#12564f', '#0f4c46'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 4.4] },
+        paint: { 'line-color': tone('#ffffff', '#f7fbfc'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1, 15, 4.4] },
       },
       {
         id: 'roads-highway', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'highway'],
-        paint: { 'line-color': tone('#1a6f66', '#16625a'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 5] },
+        paint: { 'line-color': tone('#f9e9c9', '#f5e2ba'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 5] },
       },
       {
         id: 'rail', type: 'line', source: 'protomaps', 'source-layer': 'roads',
         filter: ['==', kind, 'rail'],
-        paint: { 'line-color': tone('#0c4a45', '#0a433f'), 'line-width': 0.8 },
+        paint: { 'line-color': tone('#cddcdc', '#c4d6d6'), 'line-width': 0.8 },
       },
 
       // Здания: 2D — плоские двухтональные кварталы, 3D — объёмные по высотам OSM
@@ -253,8 +253,8 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
         minzoom: 13,
         layout: { visibility: threeD ? 'none' : 'visible' },
         paint: {
-          'fill-color': ['match', ['get', 'kind_detail'], 'residential', '#003c38', '#00332f'],
-          'fill-outline-color': '#0c4a45',
+          'fill-color': ['match', ['get', 'kind_detail'], 'residential', '#e8f0ef', '#dfeae9'],
+          'fill-outline-color': '#d3e2e1',
         },
       },
       {
@@ -267,10 +267,10 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
           'fill-extrusion-color': [
             'interpolate', ['linear'],
             ['coalesce', ['get', 'height'], ['match', ['get', 'kind_detail'], 'office', 15, 'apartments', 13, 9]],
-            4, '#07443e',
-            12, '#0a5b53',
-            30, '#12887e',
-            60, '#1aa79a',
+            4, '#dceceb',
+            12, '#bfe4e2',
+            30, '#8fd3d0',
+            60, '#4fbfba',
           ],
           // Честные высоты OSM с лёгкой надбавкой (×1.6) — иначе малоэтажный
           // город читается плоско; минимум 5 м, чтобы сараи не исчезали
@@ -294,7 +294,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
         minzoom: 13,
         layout: { visibility: threeD ? 'none' : 'visible' }, // пунктир тропинок в перспективе — шум
         filter: ['==', kind, 'path'],
-        paint: { 'line-color': '#0c4a45', 'line-width': 1, 'line-dasharray': [1.5, 1.5] },
+        paint: { 'line-color': '#c9dcdb', 'line-width': 1, 'line-dasharray': [1.5, 1.5] },
       },
 
       // Медицинские POI: клиники/больницы — светлый крест, аптеки — зелёный
@@ -311,7 +311,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
           'text-offset': [0, 1.2],
           'text-anchor': 'top',
         },
-        paint: { 'text-color': '#bbc7c6', 'text-halo-color': '#012624', 'text-halo-width': 1.3 },
+        paint: { 'text-color': '#4a6a74', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
       },
 
       // Подписи: районы, улицы, вода (глифы Noto Sans — локальные)
@@ -326,7 +326,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
           'text-transform': 'uppercase',
           'text-letter-spacing': 0.06,
         },
-        paint: { 'text-color': '#edfffe', 'text-halo-color': '#012624', 'text-halo-width': 1.4 },
+        paint: { 'text-color': '#0b2b45', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
       },
       {
         id: 'labels-streets', type: 'symbol', source: 'protomaps', 'source-layer': 'roads',
@@ -338,7 +338,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
           'text-size': 10.5,
           'symbol-placement': 'line',
         },
-        paint: { 'text-color': '#9fb0ad', 'text-halo-color': '#012624', 'text-halo-width': 1.5 },
+        paint: { 'text-color': '#7d9198', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
       },
       {
         id: 'labels-water', type: 'symbol', source: 'protomaps', 'source-layer': 'water',
@@ -349,7 +349,7 @@ function buildStyle(slug: string, threeD: boolean): StyleSpecification {
           'text-font': ['literal', ['Noto Sans Regular']],
           'text-size': 11,
         },
-        paint: { 'text-color': '#4fd8ca', 'text-halo-color': '#012624', 'text-halo-width': 1.2 },
+        paint: { 'text-color': '#2e8fa8', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 },
       },
     ],
   } as StyleSpecification
@@ -501,7 +501,7 @@ export default function BranchMap({ slug, lat, lon }: {
       <div
         ref={boxRef}
         className="w-full h-[260px] lg:h-[340px]"
-        style={{ background: '#012624' }}
+        style={{ background: '#f2fafb' }}
       />
       {/* Подпись под картой: иконка глобуса без неё не читается */}
       <p className="mt-2 text-[10.5px] text-ink-soft">

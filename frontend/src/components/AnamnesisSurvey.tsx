@@ -114,10 +114,10 @@ function DiagnosesStep({ a, set }: { a: SurveyAnswers; set: (k: string, v: boole
       {DX_ITEMS.map((item) => {
         const checked = a[item.key] === true
         return (
-          <div key={item.key} className={`rounded-xl border p-3.5 transition-quick ${checked ? 'border-teal bg-teal-bg/50' : 'border-[#0c4a45]'}`}>
+          <div key={item.key} className={`rounded-xl border p-3.5 transition-quick ${checked ? 'border-teal bg-teal-bg/50' : 'border-[#e1ebea]'}`}>
             <label className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" checked={checked} onChange={(e) => set(item.key, e.target.checked)}
-                     className="mt-0.5 w-5 h-5 accent-[#4fd8ca] cursor-pointer" />
+                     className="mt-0.5 w-5 h-5 accent-[#13b5b0] cursor-pointer" />
               <span className="text-sm font-bold text-teal-dark leading-snug">{item.label}</span>
             </label>
             {checked && item.rx && (
@@ -146,7 +146,7 @@ function YesNoStep({ items, a, set, alarmKeys }: { items: Array<{ key: string; l
       {items.map((item) => {
         const alarmYes = alarmKeys.has(item.key) && a[item.key] === true
         return (
-          <div key={item.key} className={`rounded-xl border p-3.5 ${alarmYes ? 'border-coral bg-[#2a1412]' : 'border-[#0c4a45]'}`}>
+          <div key={item.key} className={`rounded-xl border p-3.5 ${alarmYes ? 'border-coral bg-[#fdeaf1]' : 'border-[#e1ebea]'}`}>
             <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">{item.label}</p>
             <YesNo value={a[item.key] as boolean | undefined} onChange={(v) => set(item.key, v)} />
           </div>
@@ -159,7 +159,7 @@ function YesNoStep({ items, a, set, alarmKeys }: { items: Array<{ key: string; l
 function HabitsStep({ a, set }: { a: SurveyAnswers; set: (k: string, v: boolean | number | string) => void }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-[#0c4a45] p-3.5">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5">
         <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">Курите ли Вы (одна и более сигарет в день)?</p>
         <YesNo value={a.smoking_now as boolean | undefined} onChange={(v) => set('smoking_now', v)} />
         {a.smoking_now === true && (
@@ -171,7 +171,7 @@ function HabitsStep({ a, set }: { a: SurveyAnswers; set: (k: string, v: boolean 
         )}
       </div>
 
-      <div className="rounded-xl border border-[#0c4a45] p-3.5">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5">
         <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">Сколько минут в день Вы ходите пешком в умеренном или быстром темпе?</p>
         <div className="flex gap-2">
           {[['less', 'До 30 минут'], ['more', '30 минут и более']].map(([v, label]) => (
@@ -184,17 +184,17 @@ function HabitsStep({ a, set }: { a: SurveyAnswers; set: (k: string, v: boolean 
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#0c4a45] p-3.5">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5">
         <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">Присутствует ли в ежедневном рационе 400–500 г сырых овощей и фруктов?</p>
         <YesNo value={a.vegetables_daily as boolean | undefined} onChange={(v) => set('vegetables_daily', v)} />
       </div>
 
-      <div className="rounded-xl border border-[#0c4a45] p-3.5">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5">
         <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">Есть ли привычка подсаливать приготовленную пищу, не пробуя её?</p>
         <YesNo value={a.salting as boolean | undefined} onChange={(v) => set('salting', v)} />
       </div>
 
-      <div className="rounded-xl border border-[#0c4a45] p-3.5 flex flex-col gap-3">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5 flex flex-col gap-3">
         <div className="text-xs font-semibold text-ink-soft">Алкоголь (шкала AUDIT-C)</div>
         <div>
           <div className="text-xs font-bold text-ink-soft mb-1.5">Как часто Вы употребляете алкогольные напитки?</div>
@@ -228,7 +228,7 @@ function HabitsStep({ a, set }: { a: SurveyAnswers; set: (k: string, v: boolean 
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#0c4a45] p-3.5">
+      <div className="rounded-xl border border-[#e1ebea] p-3.5">
         <p className="text-sm font-bold text-teal-dark leading-snug mb-2.5">Принимали ли Вы за последний год психотропные или наркотические вещества без назначения врача?</p>
         <YesNo value={a.drugs_last_year as boolean | undefined} onChange={(v) => set('drugs_last_year', v)} />
       </div>
@@ -310,13 +310,13 @@ export default function AnamnesisSurvey({ initial, alarmKeys, onSaved, onCancel 
                         onChange={(e) => set('other_complaints', e.target.value)} />
             </div>
             {alarms.length > 0 && (
-              <div className="rounded-xl border border-coral/40 bg-[#2a1412] p-4">
+              <div className="rounded-xl border border-coral/40 bg-[#fdeaf1] p-4">
                 <div className="text-sm font-extrabold text-coral-dark mb-2">
                   Обратите внимание: {alarms.length} {alarms.length === 1 ? 'пункт' : 'пункта'} требуют осмотра врача
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {alarms.map((k) => (
-                    <span key={k} className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#2a1412] text-coral-dark">
+                    <span key={k} className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#fdeaf1] text-coral-dark">
                       {SURVEY_SHORT[k] ?? k}
                     </span>
                   ))}
@@ -353,7 +353,7 @@ export default function AnamnesisSurvey({ initial, alarmKeys, onSaved, onCancel 
 
       <div aria-label="Прогресс анкеты" role="progressbar" aria-valuemin={0} aria-valuemax={100}
            aria-valuenow={Math.round(((step + 1) / STEP_TOTAL) * 100)}
-           className="h-1.5 rounded-full bg-[#0c4a45] overflow-hidden">
+           className="h-1.5 rounded-full bg-[#e1ebea] overflow-hidden">
         <div className="h-full rounded-full bg-teal transition-quick"
              style={{ width: `${Math.round(((step + 1) / STEP_TOTAL) * 100)}%` }} />
       </div>

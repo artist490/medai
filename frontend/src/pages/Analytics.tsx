@@ -13,9 +13,9 @@ const riskLabels: Record<string, string> = {
   red: 'Тревога',
 }
 const riskColors: Record<string, string> = {
-  green: '#4fd8ca',
-  yellow: '#ffce6b',
-  red: '#ff7a70',
+  green: '#13b5b0',
+  yellow: '#e39a2e',
+  red: '#e62a7b',
 }
 
 function Metric(props: { label: string; value: string | number; attention?: boolean }) {
@@ -117,7 +117,7 @@ export default function Analytics() {
                   dataKey="day"
                   tick={{ fontSize: 10.5, fill: '#bbc7c6' }}
                   tickLine={false}
-                  axisLine={{ stroke: '#0c4a45' }}
+                  axisLine={{ stroke: '#e1ebea' }}
                 />
                 <YAxis
                   allowDecimals={false}
@@ -128,11 +128,11 @@ export default function Analytics() {
                 <Tooltip
                   cursor={{ fill: 'rgba(203,255,252,0.04)' }}
                   labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
-                  itemStyle={{ color: '#edfffe' }}
+                  itemStyle={{ color: '#0b2b45' }}
                   contentStyle={{
                     borderRadius: 6,
-                    border: '1px solid #0c4a45',
-                    background: '#011d1c',
+                    border: '1px solid #e1ebea',
+                    background: '#ffffff',
                     fontSize: 12,
                     boxShadow: 'none',
                   }}
@@ -152,7 +152,7 @@ export default function Analytics() {
                 <div key={k} className="flex items-center gap-3">
                   <span className="legend-dot" style={{ background: riskColors[k] }} aria-hidden />
                   <span className="text-[12.5px] text-ink w-20">{riskLabels[k]}</span>
-                  <div className="flex-1 h-1 rounded-full bg-[#0c4a45] overflow-hidden">
+                  <div className="flex-1 h-1 rounded-full bg-[#e1ebea] overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, background: riskColors[k] }} />
                   </div>
                   <span className="text-[12px] tabular-nums text-ink-soft w-14 text-right">

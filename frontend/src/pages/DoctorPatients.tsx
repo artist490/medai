@@ -199,7 +199,7 @@ export default function DoctorPatients() {
                         <span className="text-[12px] text-coral">опросник {p.survey_alarms}</span>
                       )}
                       {(p.planned_visits ?? 0) > 0 && (
-                        <span className="text-[12px] text-teal">
+                        <span className="text-[12px] text-teal-dark">
                           приём {p.planned_visits === 1 ? '' : `× ${p.planned_visits}`}
                         </span>
                       )}

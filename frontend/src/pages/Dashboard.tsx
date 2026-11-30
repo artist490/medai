@@ -11,14 +11,15 @@ import type { Goals, RiskLevel, Status } from '../types'
 import { Icon } from '../components/Icon'
 import type { IconName } from '../components/Icon'
 import ArtSlot from '../components/art/ArtSlot'
+import OverviewPulse from '../components/art/OverviewPulse'
 import AvatarDoctor from '../components/AvatarDoctor'
 import { Summary } from '../components/Summary'
 import { Skeleton, SkeletonCard } from '../components/Skeleton'
 
 const riskColors: Record<RiskLevel, string> = {
-  green: '#4fd8ca',
-  yellow: '#ffce6b',
-  red: '#ff7a70',
+  green: '#13b5b0',
+  yellow: '#e39a2e',
+  red: '#e62a7b',
 }
 const riskLabels: Record<RiskLevel, string> = {
   green: 'Норма',
@@ -37,7 +38,7 @@ const statusClass: Record<Status, string> = {
 }
 
 // Графики: два тона бирюзы различают ряды, лаванда — точка актуального значения
-const CHART = { systolic: '#cbfffc', diastolic: '#35bfb2', orb: '#fde9ff' }
+const CHART = { systolic: '#0a7d79', diastolic: '#5fd3ce', orb: '#e62a7b' }
 
 function findingByKey(findings: Finding[] | undefined, key: string): Finding | undefined {
   return findings?.find((f) => f.key === key)
@@ -58,7 +59,7 @@ function humanDate(iso: string): string {
   return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
-// Ячейка полосы вторичных показателей
+// Ячейка метрики: иконка в тиловой плитке, значение и статус
 function MetricCell(props: {
   icon: IconName
   label: string
@@ -74,39 +75,78 @@ function MetricCell(props: {
     ? Math.min(100, Math.round((num / props.goal) * 100))
     : null
   return (
-    <div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="stat-label flex items-center gap-1.5">
-          <Icon name={props.icon} size={14} className="opacity-50" />
-          {props.label}
+    <div className="metric-cell">
+      <div className="flex items-start justify-between gap-3">
+        <span className="metric-icon" aria-hidden>
+          <Icon name={props.icon} size={19} />
         </span>
         <StatusText status={props.status} />
       </div>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 min-h-[30px]">
-        {props.value === '—' ? (
-          <span className="text-[13px] text-ink-soft">нет данных</span>
-        ) : (
-          <>
-            <span className="text-[24px] font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap">
-              {props.value}
-            </span>
-            {props.unit && <span className="text-[12px] text-ink-soft whitespace-nowrap">{props.unit}</span>}
-          </>
-        )}
+      <div className="mt-4">
+        <div className="stat-label">{props.label}</div>
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 min-h-[34px]">
+          {props.value === '—' ? (
+            <span className="text-[14px] text-ink-soft">нет данных</span>
+          ) : (
+            <>
+              <span className="text-[28px] font-bold tracking-[-0.03em] tabular-nums whitespace-nowrap text-ink">
+                {props.value}
+              </span>
+              {props.unit && <span className="text-[12px] text-ink-soft whitespace-nowrap">{props.unit}</span>}
+            </>
+          )}
+        </div>
       </div>
       {progress !== null ? (
-        <div className="mt-2">
-          <div className="h-1 rounded-full bg-[#0c4a45] overflow-hidden">
-            <div className="h-full rounded-full bg-teal-dark" style={{ width: progress + '%' }} />
+        <div className="mt-3">
+          <div className="h-1.5 rounded-full bg-line overflow-hidden">
+            <div className="h-full rounded-full bg-teal" style={{ width: progress + '%' }} />
           </div>
-          <div className="mt-1.5 text-[11.5px] text-ink-soft tabular-nums">
+          <div className="mt-2 text-[11.5px] text-ink-soft tabular-nums">
             {progress}% до цели {props.goal} {props.goalUnit ?? ''}
           </div>
         </div>
       ) : (
-        props.hint && <div className="mt-1.5 text-[11.5px] text-ink-soft">{props.hint}</div>
+        props.hint && <div className="mt-3 text-[11.5px] text-ink-soft">{props.hint}</div>
       )}
     </div>
+  )
+}
+
+// Спарклайн давления для hero-карточки: две линии без осей и подписей.
+// Рисуется вручную, чтобы не тащить сюда ResponsiveContainer ради 300×110.
+function Sparkline({ values, values2 }: { values: number[]; values2: number[] }) {
+  const W = 320
+  const H = 110
+  const PAD = 6
+  const all = [...values, ...values2].filter((v) => v > 0)
+  if (all.length < 2) return null
+  const min = Math.min(...all) - 4
+  const max = Math.max(...all) + 4
+  const span = max - min || 1
+  const path = (arr: number[]) => arr
+    .map((v, i) => {
+      const x = PAD + (i / (arr.length - 1)) * (W - PAD * 2)
+      const y = H - PAD - ((v - min) / span) * (H - PAD * 2)
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#13b5b0" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#13b5b0" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        d={`${path(values)} L${W - PAD},${H - PAD} L${PAD},${H - PAD} Z`}
+        fill="url(#spark-fill)"
+        stroke="none"
+      />
+      <path d={path(values)} fill="none" stroke="#0a7d79" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={path(values2)} fill="none" stroke="#5fd3ce" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 3" />
+    </svg>
   )
 }
 
@@ -227,17 +267,26 @@ export default function Dashboard() {
         <>
           {latest && a ? (
             <>
-              {/* Доминанта экрана: давление — единственный крупный объект.
-                  Ни карточки, ни сетки равных плиток: число живёт на фоне. */}
-              <section>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              {/* Главная карточка: давление как доминанта экрана */}
+              <section className="hero-card">
+                {/* Спарклайн тренда справа: заполняет воздух и показывает динамику */}
+                {bpData.length >= 2 && (
+                  <div className="hero-spark" aria-hidden>
+                    <Sparkline
+                      values={bpData.map((d) => d.systolic ?? 0)}
+                      values2={bpData.map((d) => d.diastolic ?? 0)}
+                    />
+                  </div>
+                )}
+
+                <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                   <span className="stat-label">Артериальное давление</span>
                   <span className="text-[11.5px] text-ink-soft tabular-nums">
                     {bpItem ? `замер ${shortDate(bpItem.recorded_at)}` : 'нет замеров с давлением'}
                   </span>
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-end gap-x-7 gap-y-4">
+                <div className="relative z-10 mt-4 flex flex-wrap items-end gap-x-7 gap-y-4">
                   <span className="display-hero">
                     {bpItem ? `${bpItem.systolic}/${bpItem.diastolic ?? '—'}` : '—'}
                   </span>
@@ -247,22 +296,22 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <p className="mt-6 text-[15px] leading-relaxed text-ink-soft max-w-[64ch]">
+                <p className="relative z-10 mt-5 text-[14.5px] leading-relaxed text-ink-soft max-w-[56ch]">
                   {bpFinding ? bpFinding.message : 'Норма для взрослых — 120/80 мм рт. ст.'}
                 </p>
 
-                {/* Действия — тихие ссылки в строке документа, не ряд кнопок */}
-                <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-3 text-[12.5px]">
-                  <Link to="/new" className="quiet-link">
-                    <Icon name="pressure" size={13} /> Новый замер
+                {/* Действия карточки */}
+                <div className="relative z-10 mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Link to="/new" className="btn btn-gold btn-sm">
+                    <Icon name="pressure" size={14} /> Новый замер
                   </Link>
                   {bpItem && (
-                    <Link to={`/result/${bpItem.id}`} className="quiet-link">
-                      Разбор замера <Icon name="chevron" size={12} />
+                    <Link to={`/result/${bpItem.id}`} className="btn btn-ghost btn-sm">
+                      Разбор <Icon name="chevron" size={13} />
                     </Link>
                   )}
                   {nextVisit && (
-                    <Link to="/medcard" className="quiet-link">
+                    <Link to="/medcard" className="quiet-link ml-1 text-[12.5px]">
                       <Icon name="calendar" size={13} />
                       Приём{' '}
                       {nextVisit.visit_date
@@ -284,7 +333,7 @@ export default function Dashboard() {
                       </>
                     )}
                     {repeatMsg && (
-                      <span className={repeatMsg.kind === 'ok' ? 'text-[#5fe3a1]' : 'text-coral-dark'}>
+                      <span className={repeatMsg.kind === 'ok' ? 'text-[#17a673]' : 'text-coral-dark'}>
                         {repeatMsg.text}
                       </span>
                     )}
@@ -292,9 +341,9 @@ export default function Dashboard() {
                 )}
               </section>
 
-              {/* Подчинённые показатели: одна строка, волоски, никаких плиток */}
+              {/* Вторичные показатели — карточки с плитками иконок */}
               <section>
-                <div className="stat-strip">
+                <div className="metrics-grid">
                   <MetricCell
                     icon="pulse" label="Пульс"
                     value={pulseItem ? String(pulseItem.pulse) : '—'}
@@ -321,17 +370,17 @@ export default function Dashboard() {
                 </div>
               </section>
 
-              {/* Динамика и структура — на фоне, разделены волоском */}
-              <div className="grid lg:grid-cols-[1.9fr_1fr] gap-x-12 gap-y-10">
-                <section className="min-w-0">
+              {/* Динамика и структура — две карточки */}
+              <div className="grid lg:grid-cols-[1.9fr_1fr] gap-5">
+                <section className="panel min-w-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
-                    <h2 className="stat-label">Давление в динамике</h2>
+                    <h2 className="text-[15px] font-bold text-ink">Давление в динамике</h2>
                     <div className="flex gap-4">
                       <span className="legend-pill"><span className="legend-dot" style={{ background: CHART.systolic }} />Систолическое</span>
                       <span className="legend-pill"><span className="legend-dot" style={{ background: CHART.diastolic }} />Диастолическое</span>
                     </div>
                   </div>
-                  <div className="mt-4" style={{ height: 260 }}>
+                  <div className="mt-5" style={{ height: 260 }}>
                     {bpData.length >= 2 ? (
                       <ResponsiveContainer>
                         <LineChart data={bpData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
@@ -340,7 +389,7 @@ export default function Dashboard() {
                             dataKey="t"
                             tick={{ fontSize: 10.5, fill: '#9fb0ad' }}
                             tickLine={false}
-                            axisLine={{ stroke: '#0c4a45' }}
+                            axisLine={{ stroke: '#e1ebea' }}
                           />
                           <YAxis
                             tick={{ fontSize: 10.5, fill: '#9fb0ad' }}
@@ -351,26 +400,26 @@ export default function Dashboard() {
                           <Tooltip
                             contentStyle={{
                               borderRadius: 6,
-                              border: '1px solid #0c4a45',
-                              background: '#011d1c',
-                              color: '#edfffe',
+                              border: '1px solid #e1ebea',
+                              background: '#ffffff',
+                              color: '#0b2b45',
                               fontSize: 12,
                               boxShadow: 'none',
                             }}
                             labelStyle={{ color: '#bbc7c6' }}
-                            itemStyle={{ color: '#edfffe' }}
+                            itemStyle={{ color: '#0b2b45' }}
                           />
                           <Line
                             type="monotone" dataKey="systolic" name="Систолическое"
                             stroke={CHART.systolic} strokeWidth={1.6}
                             dot={{ r: 2.5, strokeWidth: 0, fill: CHART.systolic }}
-                            activeDot={{ r: 4, fill: '#fde9ff', strokeWidth: 0 }}
+                            activeDot={{ r: 4, fill: '#e62a7b', strokeWidth: 0 }}
                           />
                           <Line
                             type="monotone" dataKey="diastolic" name="Диастолическое"
                             stroke={CHART.diastolic} strokeWidth={1.6}
                             dot={{ r: 2.5, strokeWidth: 0, fill: CHART.diastolic }}
-                            activeDot={{ r: 4, fill: '#fde9ff', strokeWidth: 0 }}
+                            activeDot={{ r: 4, fill: '#e62a7b', strokeWidth: 0 }}
                           />
                         </LineChart>
                       </ResponsiveContainer>
@@ -382,9 +431,9 @@ export default function Dashboard() {
                   </div>
                 </section>
 
-                <section className="min-w-0 lg:border-l lg:border-line lg:pl-12">
-                  <h2 className="stat-label">Структура замеров</h2>
-                  <div className="relative mt-3" style={{ minHeight: 148 }}>
+                <section className="panel min-w-0">
+                  <h2 className="text-[15px] font-bold text-ink">Структура замеров</h2>
+                  <div className="relative mt-4" style={{ minHeight: 148 }}>
                     {totalMeasured > 0 ? (
                       <>
                         <ResponsiveContainer width="100%" height={148}>
@@ -428,32 +477,32 @@ export default function Dashboard() {
                 </section>
               </div>
 
-              {/* Комментарий врача: цитата в документе, без коробки */}
+              {/* Комментарий врача — карточка-цитата */}
               {lastNote && (
-                <section className="border-t border-line pt-7 max-w-[72ch]">
+                <section className="panel max-w-[72ch]">
                   <div className="flex items-center gap-2 text-[11.5px] text-ink-soft">
-                    <AvatarDoctor size={18} /> {lastNote.doctor_name} · {lastNote.created_at.slice(0, 16)}
+                    <AvatarDoctor size={22} /> {lastNote.doctor_name} · {lastNote.created_at.slice(0, 16)}
                   </div>
                   <p className="text-[15px] leading-relaxed text-ink mt-3">{lastNote.text}</p>
                 </section>
               )}
 
-              {/* Последние замеры — записи документа, не таблица */}
-              <section>
+              {/* Последние замеры — карточка со списком */}
+              <section className="panel">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="stat-label">Последние замеры</h2>
+                  <h2 className="text-[15px] font-bold text-ink">Последние замеры</h2>
                   <Link to="/history" className="quiet-link text-[12px]">
                     Вся история <Icon name="chevron" size={12} />
                   </Link>
                 </div>
-                <div className="mt-4">
+                <div className="mt-2">
                   {items.slice(0, 6).map((m) => (
                     <Link key={m.id} to={`/result/${m.id}`} className="list-row">
                       <span className={`row-avatar row-avatar--${m.analysis?.risk_level ?? 'green'}`}>
                         {m.recorded_at.slice(8, 10)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="list-row-title block text-[13.5px] font-medium text-ink">
+                        <span className="list-row-title block text-[13.5px] font-semibold text-ink">
                           {humanDate(m.recorded_at)}
                         </span>
                         <span className="block text-[12px] text-ink-soft truncate">
@@ -481,10 +530,12 @@ export default function Dashboard() {
           ) : (
             /* Пустой кабинет: полоса-пульс и приглашение вместо пустого дашборда */
             <section className="flex flex-col gap-10">
-              <ArtSlot slot="overview-pulse" src="/img/banners/overview-pulse.webp" className="w-full" />
+              <ArtSlot slot="overview-pulse" className="w-full">
+                <OverviewPulse />
+              </ArtSlot>
               <div className="max-w-[58ch]">
-                <h1 className="text-[clamp(30px,4.4vw,52px)] leading-[1.02] tracking-[-0.035em] font-medium">
-                  <span className="kinetic">Медкарта ждёт первого замера</span>
+                <h1 className="text-[clamp(30px,4.4vw,52px)] leading-[1.02] tracking-[-0.035em] font-bold text-ink">
+                  Медкарта ждёт первого замера
                 </h1>
                 <p className="text-[14.5px] text-ink-soft mt-6 max-w-[46ch] leading-relaxed">
                   Внесите давление, пульс, сон или шаги — система разберёт

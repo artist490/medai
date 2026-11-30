@@ -139,12 +139,12 @@ export default function Layout() {
     <div className="min-h-screen flex flex-col app-shell">
       <a href="#main-content" className="skip-link">Перейти к основному содержимому</a>
 
-      {/* ---- Приборная полоса (desktop) ---- */}
-      <header className="app-topbar sticky top-0 z-40 bg-abyss/90 backdrop-blur-md border-b border-line">
-        <div className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 h-14 flex items-center gap-7">
+      {/* ---- Верхняя полоса (desktop) ---- */}
+      <header className="app-topbar sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-line">
+        <div className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 h-16 flex items-center gap-7">
           <NavLink to="/" className="flex items-center gap-2.5 shrink-0" aria-label={brand.name}>
             <BrandMark />
-            <span className="text-[13.5px] font-medium tracking-[-0.01em] text-ink">Спектр</span>
+            <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">Спектр</span>
           </NavLink>
 
           {/* Сервисы с подписями под иконкой — как в lk.sberhealth.ru */}
@@ -188,7 +188,7 @@ export default function Layout() {
               >
                 <Icon name="bell" size={18} />
                 {notif.unread > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-coral text-[#011d1c] text-[9.5px] font-medium leading-[15px] tabular-nums text-center" aria-hidden>
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-coral text-white text-[9.5px] font-medium leading-[15px] tabular-nums text-center" aria-hidden>
                     {notif.unread > 9 ? '9+' : notif.unread}
                   </span>
                 )}
@@ -199,7 +199,7 @@ export default function Layout() {
                   <div
                     role="menu"
                     aria-label="Уведомления"
-                    className="absolute right-0 top-[40px] z-50 w-[320px] max-w-[calc(100vw-24px)] bg-deep border border-line rounded-2xl p-1 flex flex-col"
+                    className="absolute right-0 top-[40px] z-50 w-[320px] max-w-[calc(100vw-24px)] bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
                   >
                     <div className="eyebrow px-3 pt-2.5 pb-1.5">Уведомления</div>
                     {notif.items.length === 0 ? (
@@ -209,10 +209,10 @@ export default function Layout() {
                         <button
                           key={item.id}
                           role="menuitem"
-                          className="text-left px-3 py-2.5 rounded-md hover:bg-kelp transition-quick flex items-start gap-2.5"
+                          className="text-left px-3 py-2.5 rounded-md hover:bg-teal-bg transition-quick flex items-start gap-2.5"
                           onClick={() => { setNotifOpen(false); navigate(item.target) }}
                         >
-                          <Icon name={NOTIF_ICON[item.type] ?? 'bell'} size={15} className="mt-0.5 text-teal shrink-0" />
+                          <Icon name={NOTIF_ICON[item.type] ?? 'bell'} size={15} className="mt-0.5 text-teal-dark shrink-0" />
                           <span className="min-w-0">
                             <span className="block text-[13px] text-ink leading-snug">{item.text}</span>
                             <span className="block text-[11px] text-ink-soft tabular-nums mt-0.5">
@@ -263,7 +263,7 @@ export default function Layout() {
                     id="profile-menu"
                     role="menu"
                     aria-labelledby="profile-menu-button"
-                    className="absolute right-0 top-[40px] z-50 w-56 bg-deep border border-line rounded-2xl p-1 flex flex-col"
+                    className="absolute right-0 top-[40px] z-50 w-56 bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
                   >
                     <div className="px-3 pt-2.5 pb-2 border-b border-line mb-1">
                       <div className="text-[13px] font-medium text-ink truncate">{user?.name || user?.email}</div>
@@ -273,14 +273,14 @@ export default function Layout() {
                     </div>
                     <button
                       role="menuitem"
-                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-kelp transition-quick"
+                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
                       onClick={() => { setUserMenuOpen(false); navigate('/profile') }}
                     >
                       Профиль
                     </button>
                     <button
                       role="menuitem"
-                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-kelp transition-quick"
+                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
                       onClick={handleLogout}
                     >
                       Выйти
@@ -293,7 +293,7 @@ export default function Layout() {
         </div>
 
         {/* Контекстная полоса: действия раздела + контакты (СберЗдоровье) */}
-        <div className="border-t border-line/60 bg-abyss">
+        <div className="border-t border-line/70 bg-kelp">
           {searchOpen ? (
             <form className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 py-2.5" onSubmit={submitSearch}>
               <div className="search-row">
@@ -353,7 +353,7 @@ export default function Layout() {
       </footer>
 
       {/* ---- Мобильная нижняя навигация ---- */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-abyss border-t border-line">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line shadow-[0_-4px_18px_rgba(11,43,69,0.06)]">
         <div ref={barRef} className="relative grid grid-cols-5 h-[58px] flow-box">
           <span className="flow-indicator flow-indicator--bar" style={barIndicator} aria-hidden />
           {isDoctor ? (
@@ -370,7 +370,7 @@ export default function Layout() {
                 <span className="relative">
                   <Icon name="alarm" size={19} />
                   {notif.unread > 0 && (
-                    <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-coral text-[#011d1c] text-[9px] font-semibold leading-[14px] tabular-nums text-center" aria-hidden>
+                    <span className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-coral text-white text-[9px] font-semibold leading-[14px] tabular-nums text-center" aria-hidden>
                       {notif.unread > 9 ? '9+' : notif.unread}
                     </span>
                   )}

@@ -1,10 +1,9 @@
-// Слот «doctor-summary» (2:1): «глубина воды» — концентрические тил-слои
-// с маркером.
+// Слот «doctor-summary» (2:1): «глубина воды» — концентрические тиловые слои
+// на светлой подложке с маркером.
 //
-// Блок сводки широкий и низкий (≈8:1), поэтому слои нарисованы дугами
-// с центром далеко за верхней границей: в кадр попадает только их нижняя
-// часть, и она читается как горизонтальные уровни глубины. В середине
-// слои гаснут — там лежит текст сводки.
+// Блок сводки широкий и низкий, поэтому слои нарисованы дугами с центром
+// далеко за верхней границей: в кадр попадает только их нижняя часть.
+// В середине слои гаснут — там лежит текст сводки.
 const W = 1200
 const H = 240
 
@@ -14,7 +13,7 @@ const LEVELS = Array.from({ length: 11 }, (_, i) => {
   return {
     r: 300 + t * 640,
     cy: -140 + t * 46,
-    o: 0.5 - t * 0.34,
+    o: 0.42 - t * 0.3,
   }
 })
 
@@ -29,26 +28,26 @@ export default function WaterDepth({ className = '' }: { className?: string }) {
     >
       <defs>
         <linearGradient id="depth-water" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#003734" stopOpacity="0.9" />
-          <stop offset="55%" stopColor="#012d2b" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#011d1c" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#f1f8f8" stopOpacity="1" />
+          <stop offset="55%" stopColor="#e9f4f4" stopOpacity="1" />
+          <stop offset="100%" stopColor="#dff0ef" stopOpacity="1" />
         </linearGradient>
         <radialGradient id="depth-marker" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#fde9ff" stopOpacity="0.5" />
-          <stop offset="100%" stopColor="#fde9ff" stopOpacity="0" />
+          <stop offset="0%" stopColor="#e62a7b" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#e62a7b" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="depth-fade" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#012624" stopOpacity="0.42" />
-          <stop offset="46%" stopColor="#012624" stopOpacity="0.66" />
-          <stop offset="80%" stopColor="#012624" stopOpacity="0.2" />
-          <stop offset="100%" stopColor="#012624" stopOpacity="0.34" />
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="46%" stopColor="#ffffff" stopOpacity="0.72" />
+          <stop offset="80%" stopColor="#ffffff" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.38" />
         </linearGradient>
       </defs>
 
       <rect x="0" y="0" width={W} height={H} fill="url(#depth-water)" />
 
-      {/* Уровни глубины: дуги, уходящие вниз от невидимого центра */}
-      <g fill="none" stroke="#7fb3ad" strokeWidth="0.9">
+      {/* Уровни глубины */}
+      <g fill="none" stroke="#7cc9c5" strokeWidth="0.9">
         {LEVELS.map((l, i) => (
           <path
             key={`l${i}`}
@@ -58,23 +57,22 @@ export default function WaterDepth({ className = '' }: { className?: string }) {
         ))}
       </g>
 
-      {/* Поверхность: светлая линия сверху, как у воды в разрезе */}
+      {/* Поверхность воды */}
       <path
         d="M0 34 C 190 18 380 46 600 30 S 1010 14 1200 36"
         fill="none"
-        stroke="#cbfffc"
-        strokeOpacity="0.13"
+        stroke="#0e9e99"
+        strokeOpacity="0.22"
         strokeWidth="1"
       />
 
-      {/* Маркер: единственная точка внимания. Держим у вертикального центра —
-          блок низкий, всё выше и ниже уходит за кадр при обрезке. */}
+      {/* Маркер внимания */}
       <circle cx="952" cy="104" r="24" fill="url(#depth-marker)" />
-      <circle cx="952" cy="104" r="3.6" fill="#fde9ff" opacity="0.9" />
-      <circle cx="952" cy="104" r="11" fill="none" stroke="#fde9ff" strokeOpacity="0.3" strokeWidth="0.9" />
+      <circle cx="952" cy="104" r="3.6" fill="#e62a7b" opacity="0.85" />
+      <circle cx="952" cy="104" r="11" fill="none" stroke="#e62a7b" strokeOpacity="0.28" strokeWidth="0.9" />
 
-      {/* Редкая взвесь — чтобы глубина не была пустой заливкой */}
-      <g fill="#9fe9e1" opacity="0.5">
+      {/* Редкая взвесь */}
+      <g fill="#7cc9c5" opacity="0.5">
         <circle cx="128" cy="150" r="1.6" />
         <circle cx="246" cy="188" r="1.2" />
         <circle cx="86" cy="104" r="1.4" />
@@ -85,7 +83,7 @@ export default function WaterDepth({ className = '' }: { className?: string }) {
         <circle cx="560" cy="96" r="1.3" />
       </g>
 
-      {/* Середина гасится: поверх лежит текст сводки */}
+      {/* Середина гасится под текст */}
       <rect x="0" y="0" width={W} height={H} fill="url(#depth-fade)" />
     </svg>
   )

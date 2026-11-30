@@ -72,8 +72,8 @@ export default function SymptomDiary() {
                 <button key={value} type="button" role="radio" aria-checked={on}
                         onClick={() => setWellbeing(value)}
                         className={`rounded border py-2 text-[11.5px] transition-quick ${
-                          on ? 'border-teal-dark bg-[#004440] text-ink font-medium'
-                             : 'border-line text-ink-soft hover:border-[#17635c]'
+                          on ? 'border-teal-dark bg-[#e4f5f4] text-ink font-medium'
+                             : 'border-line text-ink-soft hover:border-[#13b5b0]'
                         }`}>
                   {value} · {label.split(' ')[0]}
                 </button>

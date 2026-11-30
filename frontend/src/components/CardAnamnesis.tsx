@@ -116,22 +116,22 @@ export function CardCompleteness({ card, compact }: { card: MedCard; compact?: b
   return (
     <div className={compact ? '' : 'mb-4'}>
       <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
-        <span className={done ? 'text-teal' : 'text-ink-soft'}>
+        <span className={done ? 'text-teal-dark' : 'text-ink-soft'}>
           {done ? 'Анкета заполнена полностью' : `Заполнено ${percent}%`}
         </span>
         <span className="text-ink-soft">{filled.length} из {VIEW_FIELDS.length} разделов</span>
       </div>
-      <div className="h-1.5 rounded-full bg-[#0c4a45] overflow-hidden">
+      <div className="h-1.5 rounded-full bg-[#e1ebea] overflow-hidden">
         <div
           className="h-full rounded-full transition-quick"
-          style={{ width: `${Math.max(percent, 4)}%`, background: done ? 'var(--color-teal)' : '#ffce6b' }}
+          style={{ width: `${Math.max(percent, 4)}%`, background: done ? 'var(--color-teal)' : '#e39a2e' }}
         />
       </div>
       {!done && !compact && missing.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-2">
           <span className="text-[11px] font-bold text-ink-soft leading-5">не заполнено:</span>
           {missing.map((f) => (
-            <span key={f.key} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#053b38] text-teal">
+            <span key={f.key} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e4f5f4] text-teal-dark">
               {f.label}
             </span>
           ))}
@@ -163,13 +163,13 @@ export function CardView({ card, alarmKeys }: { card: MedCard; alarmKeys?: strin
     <div className="flex flex-col gap-3">
       <CardCompleteness card={card} />
       {surveyAlarm.length > 0 && (
-        <div className="rounded-xl border border-coral/40 bg-[#2a1412] p-3.5">
+        <div className="rounded-xl border border-coral/40 bg-[#fdeaf1] p-3.5">
           <div className="text-xs font-semibold text-coral-dark mb-2">
             Опросник МЗ · требуют осмотра врача
           </div>
           <div className="flex flex-wrap gap-1.5">
             {surveyAlarm.map((label) => (
-              <span key={label} className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#2a1412] text-coral-dark">
+              <span key={label} className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#fdeaf1] text-coral-dark">
                 {label}
               </span>
             ))}
@@ -189,7 +189,7 @@ export function CardView({ card, alarmKeys }: { card: MedCard; alarmKeys?: strin
       ) : (
         <div className="grid sm:grid-cols-2 gap-x-10 gap-y-3">
           {filled.map((f) => (
-            <div key={f.key} className="border-b border-[#0c4a45] pb-2">
+            <div key={f.key} className="border-b border-[#e1ebea] pb-2">
               <div className="text-[11px] font-semibold text-ink-soft">{f.label}</div>
               <div className="text-sm font-bold text-teal-dark whitespace-pre-wrap mt-0.5">{card[f.key]}</div>
             </div>

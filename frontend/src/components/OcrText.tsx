@@ -61,11 +61,11 @@ export default function OcrText({ text, raw }: { text: string; raw?: string | nu
       </div>
 
       {showRaw && raw ? (
-        <pre className="mt-2 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#011d1c] p-4 text-xs leading-5 text-ink-soft">
+        <pre className="mt-2 max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[#ffffff] p-4 text-xs leading-5 text-ink-soft">
           {raw}
         </pre>
       ) : (
-        <div className="mt-2 max-h-[480px] overflow-auto rounded-lg border border-[#0c4a45] bg-[#011d1c] p-4">
+        <div className="mt-2 max-h-[480px] overflow-auto rounded-lg border border-[#e1ebea] bg-[#ffffff] p-4">
           {blocks.length === 0 ? (
             <p className="text-sm text-ink-soft">Текст не распознан.</p>
           ) : (
@@ -75,7 +75,7 @@ export default function OcrText({ text, raw }: { text: string; raw?: string | nu
                   <table className="w-full border-collapse text-sm">
                     <tbody>
                       {block.rows.map((row, rowIndex) => (
-                        <tr key={rowIndex} className={rowIndex === 0 ? 'border-b border-[#0c4a45]' : ''}>
+                        <tr key={rowIndex} className={rowIndex === 0 ? 'border-b border-[#e1ebea]' : ''}>
                           {row.map((cell, cellIndex) => (
                             <td
                               key={cellIndex}

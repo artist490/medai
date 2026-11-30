@@ -6,8 +6,8 @@ export default function Disclaimer({ urgent = false, phone }: { urgent?: boolean
     <div
       className={`border rounded-md px-4 py-3 text-[11.5px] leading-relaxed ${
         urgent
-          ? 'border-[#7a3b36] bg-[#2a1412] text-coral-dark'
-          : 'border-line bg-[#004440] text-ink-soft'
+          ? 'border-[#e62a7b] bg-[#fdeaf1] text-coral-dark'
+          : 'border-line bg-[#e4f5f4] text-ink-soft'
       }`}
     >
       <span className="font-medium">{brand.name} не ставит диагнозы</span> и не заменяет

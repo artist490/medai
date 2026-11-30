@@ -209,6 +209,30 @@ export default function MedCard() {
               <span className="bento-hint">
                 мм рт. ст.{last.pulse ? ` · пульс ${last.pulse}` : ''} · {fmtShort(last.recorded_at)}
               </span>
+              {/* Мини-показатели в герое: заполняют высоту плитки данными */}
+              <div className="bento-hero-stats">
+                {last.pulse != null && (
+                  <span className="bento-hero-stat">
+                    <Icon name="pulse" size={15} />
+                    <span className="bento-hero-stat-val">{last.pulse}</span>
+                    <span className="bento-hero-stat-unit">уд/мин</span>
+                  </span>
+                )}
+                {last.sleep_hours != null && (
+                  <span className="bento-hero-stat">
+                    <Icon name="sleep" size={15} />
+                    <span className="bento-hero-stat-val">{last.sleep_hours}</span>
+                    <span className="bento-hero-stat-unit">ч сна</span>
+                  </span>
+                )}
+                {last.steps != null && (
+                  <span className="bento-hero-stat">
+                    <Icon name="steps" size={15} />
+                    <span className="bento-hero-stat-val">{last.steps}</span>
+                    <span className="bento-hero-stat-unit">шагов</span>
+                  </span>
+                )}
+              </div>
             </>
           ) : (
             <span className="bento-hint">Пока нет замеров — начните с давления и пульса.</span>
@@ -377,10 +401,10 @@ export default function MedCard() {
           ) : (
             <>
               <button
-                className="flex items-start gap-3 text-left w-full border-t border-line pt-5 hover:text-teal transition-quick"
+                className="flex items-start gap-3 text-left w-full border-t border-line pt-5 hover:text-teal-dark transition-quick"
                 onClick={() => setShowSurvey(true)}
               >
-                <Icon name="check" size={17} className="text-teal shrink-0 mt-0.5" />
+                <Icon name="check" size={17} className="text-teal-dark shrink-0 mt-0.5" />
                 <span className="min-w-0">
                   <span className="block text-[13.5px] font-medium text-ink">
                     {card.survey ? 'Пройти опросник Минздрава заново' : 'Пройти опросник Минздрава'}
@@ -422,13 +446,13 @@ export default function MedCard() {
                             setDiaryBusy('')
                           }
                         }}>
-                  <Icon name="pressure" size={16} className="text-teal" />
+                  <Icon name="pressure" size={16} className="text-teal-dark" />
                   {diaryBusy === pt ? 'Добавляем…' : (pt === 'morning' ? 'Повторить утренний' : 'Повторить вечерний')}
                 </button>
               ))}
             </div>
             {diaryMsg && (
-              <div className={`text-[12.5px] mt-3 ${diaryMsg.kind === 'ok' ? 'text-[#5fe3a1]' : 'text-coral-dark'}`}>
+              <div className={`text-[12.5px] mt-3 ${diaryMsg.kind === 'ok' ? 'text-[#17a673]' : 'text-coral-dark'}`}>
                 {diaryMsg.text}
               </div>
             )}

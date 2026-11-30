@@ -65,12 +65,12 @@ function Chart({ title, subtitle, icon, data, series }: {
       <div style={{ height: 220 }}>
         <ResponsiveContainer>
           <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#0c4a45" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e1ebea" vertical={false} />
             <XAxis
               dataKey="t"
               tick={{ fontSize: 10.5, fill: '#bbc7c6' }}
               tickLine={false}
-              axisLine={{ stroke: '#0c4a45' }}
+              axisLine={{ stroke: '#e1ebea' }}
             />
             <YAxis
               tick={{ fontSize: 10.5, fill: '#bbc7c6' }}
@@ -80,12 +80,12 @@ function Chart({ title, subtitle, icon, data, series }: {
             />
             <Tooltip
               labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
-              itemStyle={{ color: '#edfffe' }}
-              cursor={{ stroke: '#0c4a45' }}
+              itemStyle={{ color: '#0b2b45' }}
+              cursor={{ stroke: '#e1ebea' }}
               contentStyle={{
                 borderRadius: 6,
-                border: '1px solid #0c4a45',
-                background: '#011d1c',
+                border: '1px solid #e1ebea',
+                background: '#ffffff',
                 fontSize: 12,
                 boxShadow: 'none',
               }}
@@ -187,24 +187,24 @@ export default function MeasurementsHistory() {
 
       <Chart title="Давление" subtitle="мм рт. ст." icon="pressure"
              data={chartData}
-             series={[{ key: 'systolic', name: 'Систолическое', color: '#ff7a70' },
-                      { key: 'diastolic', name: 'Диастолическое', color: '#4fd8ca' }]} />
+             series={[{ key: 'systolic', name: 'Систолическое', color: '#0a7d79' },
+                      { key: 'diastolic', name: 'Диастолическое', color: '#5fd3ce' }]} />
       <Chart title="Пульс" subtitle="уд/мин" icon="pulse"
              data={chartData}
-             series={[{ key: 'pulse', name: 'Пульс', color: '#4fd8ca' }]} />
+             series={[{ key: 'pulse', name: 'Пульс', color: '#13b5b0' }]} />
       <Chart title="Вес" subtitle="кг" icon="scale"
              data={chartData}
-             series={[{ key: 'weight_kg', name: 'Вес', color: '#7fd4ff' }]} />
+             series={[{ key: 'weight_kg', name: 'Вес', color: '#2e93d9' }]} />
       <Chart title="ИМТ" subtitle="норма 18.5–24.9" icon="scale"
              data={bmiData}
-             series={[{ key: 'bmi', name: 'ИМТ', color: '#ffce6b' }]} />
+             series={[{ key: 'bmi', name: 'ИМТ', color: '#e39a2e' }]} />
       <Chart title="Сон" subtitle="часы" icon="sleep"
              data={chartData}
-             series={[{ key: 'sleep_hours', name: 'Сон', color: '#4fd8ca' }]} />
+             series={[{ key: 'sleep_hours', name: 'Сон', color: '#13b5b0' }]} />
       <Chart title="Активность и вода" icon="steps"
              data={chartData}
-             series={[{ key: 'steps', name: 'Шаги', color: '#5fe3a1' },
-                      { key: 'water_ml', name: 'Вода, мл', color: '#7fd4ff' }]} />
+             series={[{ key: 'steps', name: 'Шаги', color: '#17a673' },
+                      { key: 'water_ml', name: 'Вода, мл', color: '#2e93d9' }]} />
 
       {/* Все замеры */}
       <section className="doc-block">

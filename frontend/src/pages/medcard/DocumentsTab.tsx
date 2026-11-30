@@ -13,9 +13,9 @@ import type { DocumentItem, LabValue, OcrResult } from '../../types'
 
 // Статус показателя — тихая точка + текст (не пилюли), по ai-design правилам
 const LAB_STATUS: Record<LabValue['status'], { dot: string; text: string }> = {
-  normal: { dot: '#5fe3a1', text: 'в норме' },
-  high: { dot: '#ffce6b', text: 'выше нормы' },
-  low: { dot: '#ffce6b', text: 'ниже нормы' },
+  normal: { dot: '#17a673', text: 'в норме' },
+  high: { dot: '#e39a2e', text: 'выше нормы' },
+  low: { dot: '#e39a2e', text: 'ниже нормы' },
   unknown: { dot: '#9fb0ad', text: 'норма не указана' },
 }
 
@@ -304,10 +304,10 @@ export default function DocumentsTab() {
         ).map((group) => (
           <section key={group.key}>
             <div className="flex items-center gap-2 mb-1 mt-2">
-              <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-teal">{group.label}</h3>
+              <h3 className="text-[12px] font-medium uppercase tracking-[0.12em] text-teal-dark">{group.label}</h3>
               <span className="text-[12px] text-ink-soft tabular-nums">{group.docs.length}</span>
             </div>
-            <div className="divide-y divide-[#0c4a45]">
+            <div className="divide-y divide-[#e1ebea]">
               {group.docs.map((d) => (
                 <div key={d.id} className="py-3">
                 <div className="flex items-center gap-3">

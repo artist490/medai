@@ -7,10 +7,10 @@ import type { LabTrendPoint } from '../../types'
 
 // Точка графика: отклонение от нормы — тёплый цвет, норма — фирменный
 const STATUS_COLORS: Record<string, string> = {
-  normal: '#5fe3a1',
-  high: '#ffce6b',
-  low: '#ffce6b',
-  unknown: '#4fd8ca',
+  normal: '#17a673',
+  high: '#e39a2e',
+  low: '#e39a2e',
+  unknown: '#13b5b0',
 }
 
 function fmtDate(iso: string): string {
@@ -88,18 +88,18 @@ export default function LabTrends() {
                 <Tooltip
                   formatter={(value: number | string) => [`${value}${unit ? ' ' + unit : ''}`, 'Значение']}
                   labelStyle={{ color: '#bbc7c6', fontSize: 12 }}
-                  itemStyle={{ color: '#edfffe' }}
-                  contentStyle={{ borderRadius: 6, border: '1px solid #0c4a45', background: '#011d1c', fontSize: 12, boxShadow: 'none' }}
+                  itemStyle={{ color: '#0b2b45' }}
+                  contentStyle={{ borderRadius: 6, border: '1px solid #e1ebea', background: '#ffffff', fontSize: 12, boxShadow: 'none' }}
                 />
                 <Line
                   type="monotone"
                   dataKey="value"
-                  stroke="#4fd8ca"
+                  stroke="#13b5b0"
                   strokeWidth={1.6}
                   dot={({ cx, cy, payload }: { cx?: number; cy?: number; payload?: { status?: string } }) => {
                     if (cx === undefined || cy === undefined) return <g />
-                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#4fd8ca'
-                    return <circle cx={cx} cy={cy} r={4} fill={color} stroke="#011d1c" strokeWidth={1.5} />
+                    const color = STATUS_COLORS[payload?.status ?? 'unknown'] ?? '#13b5b0'
+                    return <circle cx={cx} cy={cy} r={4} fill={color} stroke="#ffffff" strokeWidth={1.5} />
                   }}
                   isAnimationActive={false}
                 />
@@ -113,7 +113,7 @@ export default function LabTrends() {
                 <span>{p.value}{p.unit ? ` ${p.unit}` : ''}</span>
                 <span className="truncate max-w-[240px]">{p.title}</span>
                 {p.status === 'high' || p.status === 'low' ? (
-                  <span className="text-[#ffce6b]">отклонение</span>
+                  <span className="text-[#e39a2e]">отклонение</span>
                 ) : null}
               </li>
             ))}

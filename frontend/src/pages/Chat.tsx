@@ -70,6 +70,8 @@ export default function Chat() {
   }, [])
 
   useEffect(() => {
+    // Пустое состояние не прокручиваем: иначе эмблема и заголовок уезжают за верх
+    if (items.length === 0) return
     boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: 'smooth' })
   }, [items, busy])
 
@@ -115,7 +117,7 @@ export default function Chat() {
   const chips = user?.role === 'doctor' ? DOCTOR_CHIPS : PATIENT_CHIPS
 
   return (
-    <div className="flex flex-col gap-4 w-full max-w-3xl h-[calc(100dvh-180px)] min-h-[400px] sm:h-auto sm:min-h-0">
+    <div className="flex flex-col gap-4 w-full max-w-3xl h-[calc(100dvh-224px)] min-h-[400px] sm:h-auto sm:min-h-0">
       <header className="shrink-0 pb-6 border-b border-line">
         <h1 className="page-title">Ассистент</h1>
         {items.length > 0 && (
@@ -145,15 +147,15 @@ export default function Chat() {
         )}
 
         {!historyLoading && items.length === 0 && error && (
-          <div className="grid place-items-center py-8 text-center">
+          <div className="flex flex-col items-center py-8 text-center">
             <div className="text-[12.5px] text-coral-dark mb-3" role="alert">{error}</div>
             <button className="btn btn-ghost" onClick={loadHistory}>Повторить</button>
           </div>
         )}
 
         {!historyLoading && items.length === 0 && !error && (
-          <div className="grid place-items-center py-8 text-center">
-            <ArtSlot slot="assistant-emblem" className="w-[112px] mx-auto mb-4">
+          <div className="flex flex-col items-center justify-start py-6 text-center">
+            <ArtSlot slot="assistant-emblem" className="w-[112px] mx-auto mb-4 shrink-0">
               <AssistantEmblem />
             </ArtSlot>
             <p className="text-[13.5px] font-medium text-ink">Переписки пока нет</p>
@@ -199,12 +201,12 @@ export default function Chat() {
         <div className="text-[12.5px] text-coral-dark" role="alert" aria-live="polite">{error}</div>
       )}
 
-      {/* Подсказки: тихие ссылки в одну-две строки, не ряд кнопок */}
-      <div className="shrink-0 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px]">
+      {/* Подсказки: pill-чипы в тон карточкам */}
+      <div className="shrink-0 flex flex-wrap gap-2">
         {chips.map((c) => (
           <button
             key={c}
-            className="text-ink-soft hover:text-[#cbfffc] transition-quick text-left disabled:opacity-40"
+            className="chip-btn text-left disabled:opacity-40"
             onClick={() => send(c)}
             disabled={busy}
           >
@@ -216,7 +218,7 @@ export default function Chat() {
       {/* Ввод */}
       <div className="shrink-0">
         <form
-          className="flex items-end gap-2 border-t border-line pt-4"
+          className="flex items-end gap-2 composer-card"
           aria-busy={busy}
           onSubmit={(e) => { e.preventDefault(); send(input) }}
         >
@@ -224,7 +226,7 @@ export default function Chat() {
             className="flip-input flex-1 resize-none"
             aria-label="Сообщение ассистенту"
             rows={1}
-            placeholder="Спросите о показателях или анализах…"
+            placeholder="Спросите о показателях…"
             value={input}
             maxLength={2000}
             onChange={(e) => setInput(e.target.value)}
@@ -236,7 +238,7 @@ export default function Chat() {
             }}
           />
           <button
-            className="btn btn-gold shrink-0"
+            className="btn btn-gold shrink-0 !min-h-[40px] !w-[40px] !px-0 rounded-full"
             aria-label="Отправить сообщение"
             aria-busy={busy}
             disabled={busy || !input.trim()}

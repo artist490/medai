@@ -117,8 +117,8 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
 
   return (
     <>
-      <section>
-        <h2 className="text-[15px] font-medium text-ink">
+      <section className="panel">
+        <h2 className="text-[15px] font-bold text-ink">
           Замеры <span className="text-ink-soft font-normal">· {items.length}</span>
         </h2>
         {items.length === 0 ? (
@@ -136,7 +136,7 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
                   {m.recorded_at.slice(8, 10)}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`list-row-title block text-[13.5px] font-medium tabular-nums ${m.id === selectedId ? 'text-[#cbfffc]' : 'text-ink'}`}>
+                  <span className={`list-row-title block text-[13.5px] font-medium tabular-nums ${m.id === selectedId ? 'text-[#0e9e99]' : 'text-ink'}`}>
                     {shortDate(m.recorded_at)}
                   </span>
                   <span className="block text-[12px] text-ink-soft truncate">
@@ -160,7 +160,7 @@ function MeasurementsTab({ items, selectedId, setSelectedId, onNoteAdded, onMark
       </section>
 
       {selected && a && (
-        <section className="flex flex-col gap-4">
+        <section className="panel flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <h2 className="text-[15px] font-medium text-ink">Разбор замера</h2>
@@ -358,7 +358,7 @@ function CloseVisitForm({ visit, onDone }: { visit: Visit; onDone: (visit: Visit
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 bg-[#001b1a] rounded-md p-4 border border-line">
+    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 bg-[#e7f0f0] rounded-md p-4 border border-line">
       <div className="text-[13px] font-medium text-ink">Принять пациента</div>
       <div>
         <label className="flip-label" htmlFor="cl-conclusion">Заключение</label>
@@ -396,8 +396,8 @@ function VisitsTab({ visits, onVisits }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <section>
-        <h2 className="text-[15px] font-medium text-ink mb-3">
+      <section className="panel">
+        <h2 className="text-[15px] font-bold text-ink mb-3">
           Ждут приёма <span className="text-ink-soft font-normal">· {planned.length}</span>
         </h2>
         {planned.length === 0 ? (
@@ -431,8 +431,8 @@ function VisitsTab({ visits, onVisits }: {
         )}
       </section>
 
-      <section>
-        <h2 className="text-[15px] font-medium text-ink mb-3">
+      <section className="panel">
+        <h2 className="text-[15px] font-bold text-ink mb-3">
           История приёмов <span className="text-ink-soft font-normal">· {history.length}</span>
         </h2>
         {history.length === 0 ? (
@@ -534,7 +534,7 @@ function DocumentsDoctorTab({ patientId }: { patientId: string }) {
           Пациент ещё не загрузил ни одного документа.
         </div>
       ) : (
-        <div className="divide-y divide-[#0c4a45]">
+        <div className="divide-y divide-[#e1ebea]">
           {docs.map((d) => (
             <div key={d.id} className="py-3">
               <div className="flex items-center gap-3">
@@ -860,7 +860,7 @@ export default function DoctorPatient() {
       </section>
 
       <section id="psec-medcard" className="scroll-mt-24">
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+        <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Медкарта
         </h2>
         <div className="mt-6">
@@ -887,7 +887,7 @@ export default function DoctorPatient() {
       </section>
 
       <section id="psec-visits" className="scroll-mt-24">
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+        <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Приёмы
         </h2>
         <div className="mt-6">
@@ -896,7 +896,7 @@ export default function DoctorPatient() {
       </section>
 
       <section id="psec-documents" className="scroll-mt-24">
-        <h2 className="text-[19px] font-medium tracking-[-0.02em] text-ink pb-3 border-b border-line">
+        <h2 className="text-[19px] font-bold tracking-[-0.02em] text-ink pb-3 border-b border-line">
           Документы
         </h2>
         <div className="mt-6">
