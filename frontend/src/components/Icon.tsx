@@ -15,6 +15,7 @@ import {
   ChevronRight,
   CircleHelp,
   Clock,
+  Copy,
   Cross,
   Download,
   Droplet,
@@ -24,11 +25,14 @@ import {
   HeartPulse,
   House,
   Lightbulb,
+  Paperclip,
   Lock,
   LogIn,
   Mars,
+  MessageSquare,
   Moon,
   Pencil,
+  Plus,
   PersonStanding,
   Salad,
   Search,
@@ -54,11 +58,11 @@ export type IconName =
   | 'scale' | 'sleep' | 'steps' | 'water'
   | 'robot' | 'warning'
   | 'cross' | 'check' | 'alarm' | 'trash'
-  | 'bulb' | 'run' | 'salad' | 'clock'
+  | 'bulb' | 'run' | 'salad' | 'clock' | 'paperclip'
   | 'lock' | 'login' | 'arrow' | 'send' | 'sparkle'
   | 'user-plus' | 'male' | 'female' | 'care'
   | 'close' | 'chevron' | 'chevron-left' | 'doc' | 'download' | 'calendar'
-  | 'edit'
+  | 'edit' | 'copy' | 'plus' | 'message'
 
 // Смысл иконки приложения → иконка набора Lucide.
 // Медицинские смыслы: Gauge (тонометр), Activity (пульс), Thermometer,
@@ -83,9 +87,11 @@ const MAP: Record<IconName, LucideIcon> = {
   warning: TriangleAlert,
   cross: Cross,
   check: Check,
+  copy: Copy,
   alarm: Siren,
   trash: Trash2,
   bulb: Lightbulb,
+  paperclip: Paperclip,
   run: PersonStanding,
   salad: Salad,
   clock: Clock,
@@ -105,6 +111,8 @@ const MAP: Record<IconName, LucideIcon> = {
   download: Download,
   edit: Pencil,
   calendar: CalendarDays,
+  plus: Plus,
+  message: MessageSquare,
 }
 
 export function Icon({ name, size = 20, className, strokeWidth = 1.75 }: {

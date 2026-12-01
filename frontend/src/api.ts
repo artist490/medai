@@ -271,18 +271,103 @@ export async function fetchPatientSummary(patientId: number | string): Promise<{
 
 // ---------- чат с ИИ-ассистентом ----------
 
+export interface ChatConversation {
+  id: number
+  title: string
+  created_at: string
+  updated_at: string
+  preview: string | null
+}
+
+export interface ChatChart {
+  metric: string
+  label: string
+  days: number
+  points: { at: string; value: number }[]
+}
+
+export interface ChatAction {
+  id: number
+  kind: 'symptom_note' | 'measurement'
+  status: 'pending' | 'confirmed' | 'cancelled' | 'expired'
+  label: string
+  text: string
+  expires_at: string
+}
+
+export interface ChatSuggestion {
+  label: string
+  send?: string | null
+  href?: string | null
+}
+
 export interface ChatReply {
+  conversation: { id: number; title: string }
+  message_id: number
   reply: string
   tools_used: string[]
+  charts: ChatChart[]
+  suggestions: ChatSuggestion[]
+  actions: ChatAction[]
   model: string
 }
 
-export async function sendChat(message: string): Promise<ChatReply> {
-  return request('/api/chat/send', { method: 'POST', body: JSON.stringify({ message }) })
+export interface ChatHistoryItem extends ChatMessage {
+  tools_used?: string[]
+  charts?: ChatChart[]
+  suggestions?: ChatSuggestion[]
+  actions?: ChatAction[]
+  attachments?: ChatAttachment[]
 }
 
-export async function fetchChatHistory(): Promise<{ items: ChatMessage[] }> {
-  return request('/api/chat/history')
+/** Режим ассистента на один запрос; список совпадает с CHAT_MODES в chat_agent.py. */
+export type ChatMode = 'default' | 'trends' | 'documents' | 'diary' | 'brief'
+
+export interface ChatAttachment {
+  id: number
+  title: string
+  mime: string
+}
+
+export async function sendChat(
+  message: string,
+  conversationId?: number | null,
+  options: { mode?: ChatMode; attachmentIds?: number[] } = {},
+): Promise<ChatReply> {
+  return request('/api/chat/send', {
+    method: 'POST',
+    body: JSON.stringify({
+      message,
+      conversation_id: conversationId ?? null,
+      mode: options.mode ?? 'default',
+      attachment_ids: options.attachmentIds ?? [],
+    }),
+  })
+}
+
+export async function listChatConversations(q = ''): Promise<{ items: ChatConversation[] }> {
+  const query = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
+  return request(`/api/chat/conversations${query}`)
+}
+
+export async function getChatConversation(id: number): Promise<{ conversation: ChatConversation; items: ChatHistoryItem[] }> {
+  return request(`/api/chat/conversations/${id}`)
+}
+
+export async function renameChatConversation(id: number, title: string): Promise<ChatConversation> {
+  return request(`/api/chat/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) })
+}
+
+export async function deleteChatConversation(id: number): Promise<void> {
+  return request<void>(`/api/chat/conversations/${id}`, { method: 'DELETE' })
+}
+
+export async function confirmChatAction(id: number): Promise<{ id: number; status: string; result_id: number | null }> {
+  return request(`/api/chat/actions/${id}/confirm`, { method: 'POST' })
+}
+
+export async function cancelChatAction(id: number): Promise<{ id: number; status: string }> {
+  return request(`/api/chat/actions/${id}/cancel`, { method: 'POST' })
 }
 
 export async function clearChat(): Promise<void> {

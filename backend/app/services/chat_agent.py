@@ -11,6 +11,7 @@ import sqlite3
 from typing import Callable, Optional
 
 from .. import config
+from ..schemas import MeasurementIn, SymptomNoteIn
 from ..services.audit import record
 from . import llm as llm_service
 
@@ -20,6 +21,25 @@ _chat_hmac_key = secrets.token_bytes(32)
 
 MAX_TOOL_ROUNDS = 6
 HISTORY_LIMIT = 12  # сколько последних сообщений подаём модели
+
+# Графики (show_chart): белый список показателей, по нему же строится SQL
+CHART_METRICS = {
+    "systolic": "Систолическое давление, мм рт. ст.",
+    "diastolic": "Диастолическое давление, мм рт. ст.",
+    "pulse": "Пульс, уд/мин",
+    "weight_kg": "Вес, кг",
+    "sleep_hours": "Сон, ч",
+    "steps": "Шаги",
+    "water_ml": "Вода, мл",
+    "spo2": "SpO₂, %",
+    "temperature": "Температура, °C",
+}
+CHART_POINTS = 60
+MAX_CHARTS_PER_REPLY = 2
+# Подтверждаемые действия: предложение живёт 10 минут, одновременно не больше трёх
+ACTION_TTL_MINUTES = 10
+MAX_PENDING_ACTIONS = 3
+MEASUREMENT_FIELDS = [f for f in MeasurementIn.model_fields if f not in ("recorded_at", "period")]
 
 PROMPT_RULES = """
 ЖЁСТКИЕ ПРАВИЛА:
@@ -45,6 +65,12 @@ list_my_documents и прочитай нужный документ через r
 объясни показатели простыми словами и отметь те, что выходят за норму.
 Для распознанных показателей удобнее get_my_lab_values (последние значения)
 и compare_my_lab_documents («сравни анализы от 12.10 и 27.11»).
+Графики: show_chart рисует карточку с графиком показателя — вызывай, когда просят
+динамику, график или тренд, и кратко опиши, что на нём видно.
+Записи: propose_symptom_note и propose_measurement НЕ сохраняют данные. Они
+показывают пациенту карточку с кнопками «Подтвердить» и «Отмена». Пока пациент не
+нажал «Подтвердить», никогда не говори, что запись сохранена. Вноси только то,
+что пациент сам назвал.
 """ + PROMPT_RULES
 
 SYSTEM_PROMPT_DOCTOR = """Ты — ассистент врача сети клиник «Спектр-Диагностика».
@@ -158,6 +184,40 @@ PATIENT_TOOLS = [
             "document_id_1": {"type": "integer", "description": "id первого документа (более ранний)"},
             "document_id_2": {"type": "integer", "description": "id второго документа (более поздний)"},
         }, "required": ["document_id_1", "document_id_2"]},
+    }},
+    {"type": "function", "function": {
+        "name": "show_chart",
+        "description": "График одного показателя пациента за период. В чате рисуется карточка "
+                       "с графиком; модели возвращается сводка (минимум, максимум, среднее, первое и последнее значение).",
+        "parameters": {"type": "object", "properties": {
+            "metric": {"type": "string", "enum": list(CHART_METRICS), "description": "Показатель"},
+            "days": {"type": "integer", "description": "Период в днях, 1–365", "default": 30},
+        }, "required": ["metric"]},
+    }},
+    {"type": "function", "function": {
+        "name": "propose_symptom_note",
+        "description": "Предложить запись в дневник самочувствия. Запись НЕ сохраняется сама — "
+                       "пациент подтверждает её кнопкой в чате.",
+        "parameters": {"type": "object", "properties": {
+            "wellbeing": {"type": "integer", "description": "Самочувствие 1 (очень плохо) – 5 (отлично)"},
+            "text": {"type": "string", "description": "Запись со слов пациента, до 2000 символов"},
+        }, "required": ["wellbeing", "text"]},
+    }},
+    {"type": "function", "function": {
+        "name": "propose_measurement",
+        "description": "Предложить внести замер. Замер НЕ сохраняется сам — пациент подтверждает кнопкой. "
+                       "Указывай только значения, которые назвал пациент.",
+        "parameters": {"type": "object", "properties": {
+            "systolic": {"type": "number", "description": "Систолическое давление, 50–280"},
+            "diastolic": {"type": "number", "description": "Диастолическое давление, 30–200"},
+            "pulse": {"type": "number", "description": "Пульс, 30–250"},
+            "temperature": {"type": "number", "description": "Температура, 33–43"},
+            "spo2": {"type": "number", "description": "SpO₂, 50–100"},
+            "sleep_hours": {"type": "number", "description": "Сон, часы"},
+            "steps": {"type": "integer", "description": "Шаги"},
+            "water_ml": {"type": "integer", "description": "Вода, мл"},
+            "weight_kg": {"type": "number", "description": "Вес, кг"},
+        }, "required": []},
     }},
 ]
 
@@ -741,19 +801,209 @@ DOCTOR_EXECUTORS: dict[str, Callable] = {
 
 # ---------- Агентный цикл ----------
 
+def _chart(db: sqlite3.Connection, user: sqlite3.Row, args: dict) -> tuple[str, Optional[dict]]:
+    """Серия замеров одного показателя. Имя показателя проверяется по белому списку,
+    поэтому подстановка в SQL безопасна."""
+    metric = str(args.get("metric") or "")
+    if metric not in CHART_METRICS:
+        return json.dumps({"error": "неизвестный показатель", "доступные": list(CHART_METRICS)},
+                          ensure_ascii=False), None
+    try:
+        days = min(max(int(args.get("days") or 30), 1), 365)
+    except (TypeError, ValueError):
+        days = 30
+    rows = db.execute(
+        f"""SELECT recorded_at, value FROM (
+                SELECT recorded_at, id, {metric} AS value FROM measurements
+                WHERE user_id = ? AND {metric} IS NOT NULL
+                  AND date(recorded_at) >= date('now', 'localtime', ?)
+                ORDER BY recorded_at DESC, id DESC LIMIT ?)
+            ORDER BY recorded_at ASC, id ASC""",
+        (user["id"], f"-{days} days", CHART_POINTS),
+    ).fetchall()
+    if not rows:
+        return json.dumps({"metric": metric, "error": "нет замеров за период"}, ensure_ascii=False), None
+    points = [{"at": r["recorded_at"], "value": round(float(r["value"]), 1)} for r in rows]
+    values = [p["value"] for p in points]
+    summary = {
+        "metric": metric, "label": CHART_METRICS[metric], "days": days, "count": len(points),
+        "min": min(values), "max": max(values), "avg": round(sum(values) / len(values), 1),
+        "first": points[0], "last": points[-1],
+    }
+    chart = {"metric": metric, "label": CHART_METRICS[metric], "days": days, "points": points}
+    return json.dumps(summary, ensure_ascii=False), chart
+
+
+_ACTION_NAMES = {
+    "pulse": "пульс", "temperature": "температура", "spo2": "SpO₂", "sleep_hours": "сон, ч",
+    "steps": "шаги", "water_ml": "вода, мл", "weight_kg": "вес, кг",
+}
+
+
+def action_label(kind: str, payload: dict) -> str:
+    """Короткое описание действия для карточки в чате."""
+    if kind == "symptom_note":
+        return f"Дневник самочувствия: {payload.get('wellbeing')} из 5"
+    parts = []
+    if payload.get("systolic") is not None or payload.get("diastolic") is not None:
+        parts.append(f"давление {_fmt(payload.get('systolic'))}/{_fmt(payload.get('diastolic'))}")
+    for key, name in _ACTION_NAMES.items():
+        if payload.get(key) is not None:
+            parts.append(f"{name} {_fmt(payload[key])}")
+    return "Замер: " + ", ".join(parts)
+
+
+def _fmt(value: object) -> str:
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+
+def action_view(row: sqlite3.Row | dict) -> dict:
+    """Публичное представление действия: без служебных полей."""
+    payload = json.loads(row["payload"] or "{}")
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "status": row["status"],
+        "label": action_label(row["kind"], payload),
+        "text": payload.get("text", ""),
+        "expires_at": row["expires_at"],
+    }
+
+
+def _propose(db: sqlite3.Connection, user: sqlite3.Row, conversation_id: Optional[int],
+             kind: str, args: dict) -> tuple[str, Optional[dict]]:
+    """Сохраняет ПРЕДЛОЖЕНИЕ действия. Сами данные пишутся только после подтверждения
+    пациентом (POST /api/chat/actions/{id}/confirm)."""
+    try:
+        if kind == "symptom_note":
+            payload = SymptomNoteIn(wellbeing=int(args.get("wellbeing") or 0),
+                                    text=args.get("text") or "").model_dump()
+        else:
+            raw = {k: args[k] for k in MEASUREMENT_FIELDS if args.get(k) is not None}
+            payload = {k: v for k, v in MeasurementIn(**raw).model_dump().items() if v is not None}
+            if not payload:
+                raise ValueError("нет показателей")
+    except (ValueError, TypeError):
+        # Текст ошибки pydantic содержит входные значения (возможны ПДн) — не отдаём модели.
+        return json.dumps({"error": "некорректные данные: уточни значения у пациента"},
+                          ensure_ascii=False), None
+
+    pending = db.execute(
+        "SELECT COUNT(*) FROM chat_actions WHERE user_id = ? AND status = 'pending' "
+        "AND expires_at > datetime('now', 'localtime')",
+        (user["id"],),
+    ).fetchone()[0]
+    if pending >= MAX_PENDING_ACTIONS:
+        return json.dumps({"error": "уже есть действия, ждущие подтверждения: пусть пациент "
+                                    "подтвердит или отменит их"}, ensure_ascii=False), None
+
+    expires_at = db.execute("SELECT datetime('now', 'localtime', ?) AS e",
+                            (f"+{ACTION_TTL_MINUTES} minutes",)).fetchone()["e"]
+    cursor = db.execute(
+        "INSERT INTO chat_actions (user_id, conversation_id, kind, payload, expires_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (user["id"], conversation_id, kind, json.dumps(payload, ensure_ascii=False), expires_at),
+    )
+    action = action_view({"id": cursor.lastrowid, "kind": kind, "status": "pending",
+                          "payload": json.dumps(payload, ensure_ascii=False),
+                          "expires_at": expires_at})
+    result = {"status": "awaiting_confirmation", "action_id": cursor.lastrowid,
+              "note": "Запись НЕ сохранена: пациент подтвердит её кнопкой в чате."}
+    return json.dumps(result, ensure_ascii=False), action
+
+
+def _suggestions(role: str, tools_used: list[str], charts: list[dict]) -> list[dict]:
+    """Подсказки-чипы после ответа. Формируются правилами по использованным инструментам,
+    без LLM. Элемент: {label, send} — отправить текст в чат; {label, href} — ссылка."""
+    chips: list[dict] = []
+    used = set(tools_used)
+
+    def add(label: str, send: Optional[str] = None, href: Optional[str] = None) -> None:
+        if len(chips) < 3 and all(c["label"] != label for c in chips):
+            chips.append({"label": label, "send": send, "href": href})
+
+    if role == "doctor":
+        if "get_patients_needing_attention" in used:
+            add("Открыть список пациентов", href="/patients")
+        add("Кто требует внимания?", send="Кто из пациентов требует внимания?")
+        return chips
+
+    if charts:
+        add("Сравни с прошлым месяцем", send="Сравни этот показатель с прошлым месяцем")
+    if used & {"get_recent_measurements", "get_stats_summary", "search_measurements", "get_risk_history"}:
+        add("Средние за 7 дней", send="Какие средние показатели за последние 7 дней?")
+    if used & {"get_last_analysis", "list_my_analyses", "get_risk_history"}:
+        add("Что делать при таком результате?", send="Что делать при таком результате разбора?")
+    if used & {"list_my_documents", "read_my_document", "get_my_lab_values", "compare_my_lab_documents"}:
+        add("Объясни отмеченные показатели", send="Объясни простыми словами отмеченные показатели")
+    if not used:
+        add("Что посмотреть в моих показателях?", send="Что посмотреть в моих показателях?")
+        add("Запиши самочувствие в дневник", send="Хочу записать самочувствие в дневник")
+    return chips
+
+
+def _result(content: str, tools_used: list[str], charts: list[dict], actions: list[dict],
+            role: str) -> dict:
+    return {
+        "reply": content,
+        "tools_used": tools_used,
+        "charts": charts,
+        "actions": actions,
+        "suggestions": _suggestions(role, tools_used, charts),
+    }
+
+
+PATIENT_ONLY_TOOLS = {"show_chart", "propose_symptom_note", "propose_measurement"}
+
+
+# Режимы ассистента: только подсказка к промпту на один запрос. Права и инструменты
+# от режима не зависят: запись по-прежнему только через подтверждение пациентом.
+CHAT_MODES: dict[str, dict] = {
+    "default": {"label": "Обычный", "roles": ("patient", "doctor"), "hint": None},
+    "trends": {"label": "Динамика", "roles": ("patient", "doctor"), "hint": (
+        "в первую очередь показывай динамику: как меняются показатели во времени, "
+        "сравнивай периоды и выноси тенденции. Графики предлагай, когда они помогают "
+        "увидеть изменения.")},
+    "documents": {"label": "Документы", "roles": ("patient", "doctor"), "hint": (
+        "в первую очередь работай с документами: найди нужный бланк в списке, прочитай "
+        "текст и объясни показатели простыми словами, отмечая отклонения от референсных "
+        "значений из документа. Если документ не распознан, так и скажи.")},
+    "diary": {"label": "Дневник", "roles": ("patient",), "hint": (
+        "помогай зафиксировать самочувствие и замеры: уточни детали и предложи запись "
+        "через propose_symptom_note или propose_measurement. Не говори, что запись "
+        "сохранена, пока пациент не подтвердит её кнопкой.")},
+    "brief": {"label": "Кратко", "roles": ("patient", "doctor"), "hint": (
+        "отвечай кратко: не больше трёх предложений, без списков и заголовков.")},
+}
+
+
+def attachments_note(docs: list[dict]) -> str:
+    """Служебная пометка для модели: какие файлы прикреплены к сообщению.
+    Текст документа модель получает отдельно — через read_my_document."""
+    items = "; ".join(f"id={d['id']} «{d['title']}»" for d in docs)
+    return f"[Пациент прикрепил документы: {items}. Текст читай через read_my_document по id.]"
+
+
 def run(db: sqlite3.Connection, user: sqlite3.Row,
-        history: list[dict]) -> Optional[tuple[str, list[str]]]:
-    """Прогоняет агентный цикл. Возвращает (ответ, использованные инструменты)
-    или None, если LLM недоступен."""
+        history: list[dict], conversation_id: Optional[int] = None,
+        mode: str = "default") -> Optional[dict]:
+    """Прогоняет агентный цикл. Возвращает ответ с инструментами, графиками, предложениями
+    действий и подсказками или None, если LLM недоступен."""
     is_doctor = user["role"] == "doctor"
     tools = DOCTOR_TOOLS if is_doctor else PATIENT_TOOLS
     executors = DOCTOR_EXECUTORS if is_doctor else PATIENT_EXECUTORS
     system = SYSTEM_PROMPT_DOCTOR if is_doctor else SYSTEM_PROMPT_PATIENT
+    role = "doctor" if is_doctor else "patient"
+    hint = CHAT_MODES.get(mode, CHAT_MODES["default"])["hint"]
+    if hint:
+        system += f"\n\nРежим на этот ответ: {hint}"
 
     messages: list[dict] = [{"role": "system", "content": system}]
     messages.extend(history[-HISTORY_LIMIT:])
 
     tools_used: list[str] = []
+    charts: list[dict] = []
+    actions: list[dict] = []
     for _ in range(MAX_TOOL_ROUNDS):
         message = llm_service.chat_completion({
             "model": config.CHAT_MODEL,
@@ -768,7 +1018,7 @@ def run(db: sqlite3.Connection, user: sqlite3.Row,
         tool_calls = message.get("tool_calls")
         if not tool_calls:
             content = str(message.get("content") or "").strip()
-            return (content, tools_used) if content else None
+            return _result(content, tools_used, charts, actions, role) if content else None
 
         messages.append({"role": "assistant", "content": message.get("content") or "",
                          "tool_calls": tool_calls})
@@ -780,7 +1030,28 @@ def run(db: sqlite3.Connection, user: sqlite3.Row,
                 args = json.loads(fn.get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
-            if executor is None:
+            if not isinstance(args, dict):
+                args = {}
+            if name in PATIENT_ONLY_TOOLS and is_doctor:
+                result: object = {"error": "неизвестный инструмент"}
+            elif name == "show_chart":
+                try:
+                    result, chart = _chart(db, user, args)
+                except Exception as exc:  # инструмент не должен ронять чат
+                    logger.warning("Инструмент %s упал: %s", name, exc)
+                    result, chart = json.dumps({"error": "не удалось получить данные"}), None
+                if chart and len(charts) < MAX_CHARTS_PER_REPLY:
+                    charts.append(chart)
+            elif name in ("propose_symptom_note", "propose_measurement"):
+                kind = "symptom_note" if name == "propose_symptom_note" else "measurement"
+                try:
+                    result, action = _propose(db, user, conversation_id, kind, args)
+                except Exception as exc:
+                    logger.warning("Инструмент %s упал: %s", name, exc)
+                    result, action = json.dumps({"error": "не удалось подготовить запись"}), None
+                if action:
+                    actions.append(action)
+            elif executor is None:
                 result = {"error": "неизвестный инструмент"}
             else:
                 try:
@@ -803,5 +1074,5 @@ def run(db: sqlite3.Connection, user: sqlite3.Row,
         "temperature": 0.5, "max_tokens": 800,
     })
     if message and message.get("content"):
-        return str(message["content"]).strip(), tools_used
+        return _result(str(message["content"]).strip(), tools_used, charts, actions, role)
     return None

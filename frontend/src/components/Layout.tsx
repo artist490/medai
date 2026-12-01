@@ -1,16 +1,17 @@
-import { FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import * as api from '../api'
-import { useAuth } from '../auth'
-import { brand } from '../brand'
-import { Icon } from './Icon'
-import type { IconName } from './Icon'
-import type { NotificationItem } from '../types'
-import AvatarDoctor from './AvatarDoctor'
-import AvatarPatient from './AvatarPatient'
-import '../styles/clinic-workspaces.css'
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import * as api from '../api';
+import { useAuth } from '../auth';
+import { brand } from '../brand';
+import { Icon } from './Icon';
+import type { IconName } from './Icon';
+import type { NotificationItem } from '../types';
+import AvatarDoctor from './AvatarDoctor';
+import AvatarPatient from './AvatarPatient';
+import '../styles/clinic-workspaces.css';
 
-type NavItem = { to: string; label: string; icon: IconName }
+type NavItem = { to: string; label: string; icon: IconName; badge?: boolean };
 
 // Иконка элемента колокольчика по типу уведомления (Б2)
 const NOTIF_ICON: Record<NotificationItem['type'], IconName> = {
@@ -18,35 +19,69 @@ const NOTIF_ICON: Record<NotificationItem['type'], IconName> = {
   visit_done: 'check',
   visit_tomorrow: 'calendar',
   signal: 'alarm',
-}
+};
 
+// Один набор разделов для шапки и нижней панели телефона
 const patientNav: NavItem[] = [
   { to: '/', label: 'Обзор', icon: 'home' },
+  { to: '/new', label: 'Замер', icon: 'pressure' },
   { to: '/medcard', label: 'Медкарта', icon: 'care' },
   { to: '/chat', label: 'Ассистент', icon: 'sparkle' },
   { to: '/profile', label: 'Профиль', icon: 'profile' },
-]
+];
 
 const doctorNav: NavItem[] = [
   { to: '/patients', label: 'Пациенты', icon: 'stethoscope' },
+  { to: '/patients?view=signals', label: 'Сигналы', icon: 'alarm', badge: true },
   { to: '/analytics', label: 'Аналитика', icon: 'chart' },
   { to: '/chat', label: 'Ассистент', icon: 'sparkle' },
   { to: '/profile', label: 'Профиль', icon: 'profile' },
-]
+];
 
-function BrandMark() {
-  return <span className="brand-mark" aria-hidden />
+// Активный раздел: «Пациенты» не подсвечиваются на сигналах и наоборот
+function isNavActive(to: string, pathname: string, search: string) {
+  const [path, query] = to.split('?');
+  const onSignals =
+    pathname === '/patients' && new URLSearchParams(search).get('view') === 'signals';
+  if (path === '/patients')
+    return query ? onSignals : pathname.startsWith('/patients') && !onSignals;
+  if (path === '/new') return pathname === '/new' || pathname.startsWith('/result/');
+  return pathname === path;
 }
 
-function NavigationLink({ item, mobile = false, unread = 0 }: { item: NavItem; mobile?: boolean; unread?: number }) {
-  const location = useLocation()
-  const inSignals = location.pathname === '/patients' && new URLSearchParams(location.search).get('view') === 'signals'
-  const active = item.to === '/patients?view=signals' ? inSignals
-    : item.to === '/patients' ? !inSignals && (location.pathname === '/patients' || location.pathname.startsWith('/patients/'))
-      : location.pathname === item.to
+function BrandMark() {
+  return <span className="brand-mark" aria-hidden />;
+}
+
+// Телефон: выпадающие меню превращаются в шторки снизу, как в нативном приложении
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1023px)');
+    const onChange = (event: MediaQueryListEvent) => setMobile(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return mobile;
+}
+
+function NavigationLink({
+  item,
+  mobile = false,
+  unread = 0,
+}: {
+  item: NavItem;
+  mobile?: boolean;
+  unread?: number;
+}) {
+  const location = useLocation();
+  const active = isNavActive(item.to, location.pathname, location.search);
   return (
-    <Link to={item.to} aria-current={active ? 'page' : undefined}
-             className={`clinic-nav-link${mobile ? ' clinic-nav-link--mobile' : ''}${active ? ' is-active' : ''}`}>
+    <Link
+      to={item.to}
+      aria-current={active ? 'page' : undefined}
+      className={`clinic-nav-link${mobile ? ' clinic-nav-link--mobile' : ''}${active ? ' is-active' : ''}`}
+    >
       <span className="relative" aria-hidden="true">
         <Icon name={item.icon} size={18} />
         {unread > 0 && <span className="clinic-nav-count">{unread > 9 ? '9+' : unread}</span>}
@@ -54,105 +89,209 @@ function NavigationLink({ item, mobile = false, unread = 0 }: { item: NavItem; m
       <span>{item.label}</span>
       {unread > 0 && <span className="sr-only"> · непрочитанных сигналов {unread}</span>}
     </Link>
-  )
+  );
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user, logout } = useAuth();
   // Колокольчик (Б1): у пациента — заметки врача, завершённые приёмы, приём
   // завтра; у врача — непрочитанные сигналы, как раньше. Один эндпоинт.
-  const [notif, setNotif] = useState<{ unread: number; items: NotificationItem[] }>({ unread: 0, items: [] })
-  const [notifOpen, setNotifOpen] = useState(false)
-  const notifButtonRef = useRef<HTMLButtonElement>(null)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const userMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const [notif, setNotif] = useState<{ unread: number; items: NotificationItem[] }>({
+    unread: 0,
+    items: [],
+  });
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifButtonRef = useRef<HTMLButtonElement>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
   // Поиск раскрывается по запросу: в полосе живёт иконка, а не постоянное поле
-  const [searchOpen, setSearchOpen] = useState(false)
-  const searchButtonRef = useRef<HTMLButtonElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!user) return
-    const load = () => api.fetchNotifications().then(setNotif).catch(() => {})
-    load()
+    if (!user) return;
+    const load = () =>
+      api
+        .fetchNotifications()
+        .then(setNotif)
+        .catch(() => {});
+    load();
     // Обновляется само: новая заметка врача или красный замер — без перезагрузки
-    const timer = setInterval(load, 60_000)
-    return () => clearInterval(timer)
-  }, [user])
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [query, setQuery] = useState('')
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [user]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [query, setQuery] = useState('');
   // Меню аватара, колокольчик и поиск закрываются при смене маршрута
-  useEffect(() => { setUserMenuOpen(false); setNotifOpen(false); setSearchOpen(false) }, [location.pathname])
   useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus()
-  }, [searchOpen])
+    setUserMenuOpen(false);
+    setNotifOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
   useEffect(() => {
-    if (!userMenuOpen && !notifOpen && !searchOpen) return
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
+  useEffect(() => {
+    if (!userMenuOpen && !notifOpen && !searchOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      setUserMenuOpen(false)
-      setNotifOpen(false)
-      setSearchOpen(false)
-      const trigger = searchOpen ? searchButtonRef : notifOpen ? notifButtonRef : userMenuButtonRef
-      trigger.current?.focus()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [userMenuOpen, notifOpen, searchOpen])
-  const isDoctor = user?.role === 'doctor'
-  const navItems = isDoctor ? doctorNav : patientNav
-  const signalsView = isDoctor && location.pathname === '/patients' && new URLSearchParams(location.search).get('view') === 'signals'
-  const searchPath = isDoctor ? (signalsView ? '/patients?view=signals' : '/patients') : '/medcard?tab=meas'
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setUserMenuOpen(false);
+      setNotifOpen(false);
+      setSearchOpen(false);
+      const trigger = searchOpen ? searchButtonRef : notifOpen ? notifButtonRef : userMenuButtonRef;
+      trigger.current?.focus();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [userMenuOpen, notifOpen, searchOpen]);
+  const isDoctor = user?.role === 'doctor';
+  const isMobile = useIsMobile();
+  const navItems = isDoctor ? doctorNav : patientNav;
+  const signalsView =
+    isDoctor &&
+    location.pathname === '/patients' &&
+    new URLSearchParams(location.search).get('view') === 'signals';
+  const searchPath = isDoctor
+    ? signalsView
+      ? '/patients?view=signals'
+      : '/patients'
+    : '/medcard?tab=meas';
 
   async function handleLogout() {
-    if (!window.confirm('Выйти из аккаунта?')) return
-    await logout()
-    navigate('/login')
+    if (!window.confirm('Выйти из аккаунта?')) return;
+    await logout();
+    navigate('/login');
   }
 
   function openNotifs() {
-    const next = !notifOpen
-    setNotifOpen(next)
-    setUserMenuOpen(false)
-    setSearchOpen(false)
+    const next = !notifOpen;
+    setNotifOpen(next);
+    setUserMenuOpen(false);
+    setSearchOpen(false);
     // Открыл список → просмотрено. У пациента счётчик сбросится сразу;
     // у врача сигналы закрываются разбором красного замера, «как сейчас».
     if (next && notif.unread > 0) {
-      api.markNotificationsSeen().catch(() => {})
-        .finally(() => { api.fetchNotifications().then(setNotif).catch(() => {}) })
+      api
+        .markNotificationsSeen()
+        .catch(() => {})
+        .finally(() => {
+          api
+            .fetchNotifications()
+            .then(setNotif)
+            .catch(() => {});
+        });
     }
   }
 
   function submitSearch(e: FormEvent) {
-    e.preventDefault()
-    const q = query.trim()
-    setSearchOpen(false)
-    navigate(q ? `${searchPath}${searchPath.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}` : searchPath)
+    e.preventDefault();
+    const q = query.trim();
+    setSearchOpen(false);
+    navigate(
+      q
+        ? `${searchPath}${searchPath.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`
+        : searchPath
+    );
   }
+
+  // Содержимое меню: на десктопе — выпадающий список, на телефоне — шторка
+  const notifContent = (
+    <>
+      <div className="text-sm font-semibold text-ink px-3 pt-2.5 pb-1.5">Уведомления</div>
+      {notif.items.length === 0 ? (
+        <p className="text-[13px] text-ink-soft px-3 py-4">Пока ничего нового</p>
+      ) : (
+        notif.items.map(item => (
+          <button
+            key={item.id}
+            className="text-left px-3 py-2.5 rounded-md hover:bg-teal-bg transition-quick flex items-start gap-2.5"
+            onClick={() => {
+              setNotifOpen(false);
+              navigate(item.target);
+            }}
+          >
+            <Icon
+              name={NOTIF_ICON[item.type] ?? 'bell'}
+              size={15}
+              className="mt-0.5 text-teal-dark shrink-0"
+            />
+            <span className="min-w-0">
+              <span className="block text-[13px] text-ink leading-snug">{item.text}</span>
+              <span className="block text-[11px] text-ink-soft tabular-nums mt-0.5">
+                {item.created_at.slice(0, 16).replace('T', ' ')}
+              </span>
+            </span>
+          </button>
+        ))
+      )}
+    </>
+  );
+
+  const userMenuContent = (
+    <>
+      <div className="px-3 pt-2.5 pb-2 border-b border-line mb-1">
+        <div className="text-[13px] font-medium text-ink [overflow-wrap:anywhere]">
+          {user?.name || user?.email}
+        </div>
+        <div className="text-[11.5px] text-ink-soft truncate">
+          {isDoctor ? 'врач клиники' : 'пациент'}
+        </div>
+      </div>
+      <button
+        className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
+        onClick={() => {
+          setUserMenuOpen(false);
+          navigate('/profile');
+        }}
+      >
+        Профиль
+      </button>
+      <button
+        className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
+        onClick={handleLogout}
+      >
+        Выйти
+      </button>
+    </>
+  );
 
   return (
     <div className="min-h-screen flex flex-col app-shell">
-      <a href="#main-content" className="skip-link">Перейти к основному содержимому</a>
+      <a href="#main-content" className="skip-link">
+        Перейти к основному содержимому
+      </a>
 
       {/* ---- Верхняя полоса (desktop) ---- */}
       <header className="app-topbar clinic-topbar sticky top-0 z-40 bg-white border-b border-line">
         <div className="max-w-[1240px] w-full mx-auto px-4 sm:px-10 min-h-16 flex items-center gap-4 lg:gap-6">
-          <NavLink to={isDoctor ? "/patients" : "/"} end className="flex items-center gap-2 shrink-0" aria-label={brand.name}>
+          <NavLink
+            to={isDoctor ? '/patients' : '/'}
+            end
+            className="flex items-center gap-2 shrink-0"
+            aria-label={brand.name}
+          >
             <BrandMark />
             <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">Спектр</span>
           </NavLink>
 
           <nav className="hidden lg:flex items-center gap-1" aria-label="Основная навигация">
-            {navItems.map((item) => <NavigationLink key={item.to} item={item} />)}
+            {navItems.map(item => (
+              <NavigationLink key={item.to} item={item} unread={item.badge ? notif.unread : 0} />
+            ))}
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
             <button
               className="topbar-icon"
               ref={searchButtonRef}
-              onClick={() => { setSearchOpen((v) => !v); setNotifOpen(false); setUserMenuOpen(false) }}
+              onClick={() => {
+                setSearchOpen(v => !v);
+                setNotifOpen(false);
+                setUserMenuOpen(false);
+              }}
               title="Поиск"
               aria-label="Поиск"
               aria-expanded={searchOpen}
@@ -165,46 +304,60 @@ export default function Layout() {
                 className="topbar-icon"
                 ref={notifButtonRef}
                 title="Уведомления"
-                aria-label={notif.unread ? `Уведомления · непрочитанных ${notif.unread}` : 'Уведомления'}
+                aria-label={
+                  notif.unread ? `Уведомления · непрочитанных ${notif.unread}` : 'Уведомления'
+                }
                 aria-expanded={notifOpen}
                 onClick={openNotifs}
               >
                 <Icon name="bell" size={18} />
                 {notif.unread > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-coral text-white text-[9.5px] font-medium leading-[15px] tabular-nums text-center" aria-hidden>
+                  <span
+                    className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-coral text-white text-[9.5px] font-medium leading-[15px] tabular-nums text-center"
+                    aria-hidden
+                  >
                     {notif.unread > 9 ? '9+' : notif.unread}
                   </span>
                 )}
               </button>
               {notifOpen && (
                 <>
-                  <div className="fixed inset-0 z-40 cursor-default" onClick={() => setNotifOpen(false)} aria-hidden />
-                  <div
-                    role="region"
-                    aria-label="Уведомления"
-                    className="clinic-notifications absolute right-0 top-full z-50 w-80 bg-white border border-line rounded-lg p-1 flex flex-col shadow-float"
-                  >
-                    <div className="text-sm font-semibold text-ink px-3 pt-2.5 pb-1.5">Уведомления</div>
-                    {notif.items.length === 0 ? (
-                      <p className="text-[13px] text-ink-soft px-3 py-4">Пока ничего нового</p>
-                    ) : (
-                      notif.items.map((item) => (
-                        <button
-                          key={item.id}
-                          className="text-left px-3 py-2.5 rounded-md hover:bg-teal-bg transition-quick flex items-start gap-2.5"
-                          onClick={() => { setNotifOpen(false); navigate(item.target) }}
+                  {!isMobile && (
+                    <div
+                      className="fixed inset-0 z-40 cursor-default"
+                      onClick={() => setNotifOpen(false)}
+                      aria-hidden
+                    />
+                  )}
+                  {isMobile ? (
+                    createPortal(
+                      <>
+                        <div
+                          className="sheet-scrim"
+                          onClick={() => setNotifOpen(false)}
+                          aria-hidden
+                        />
+                        <div
+                          className="sheet"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label="Уведомления"
                         >
-                          <Icon name={NOTIF_ICON[item.type] ?? 'bell'} size={15} className="mt-0.5 text-teal-dark shrink-0" />
-                          <span className="min-w-0">
-                            <span className="block text-[13px] text-ink leading-snug">{item.text}</span>
-                            <span className="block text-[11px] text-ink-soft tabular-nums mt-0.5">
-                              {item.created_at.slice(0, 16).replace('T', ' ')}
-                            </span>
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
+                          <div className="sheet-grip" aria-hidden />
+                          <div className="sheet-panel">{notifContent}</div>
+                        </div>
+                      </>,
+                      document.body
+                    )
+                  ) : (
+                    <div
+                      role="region"
+                      aria-label="Уведомления"
+                      className="clinic-notifications absolute right-0 top-full z-50 w-80 bg-white border border-line rounded-lg p-1 flex flex-col shadow-float"
+                    >
+                      {notifContent}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -215,7 +368,11 @@ export default function Layout() {
                   className="topbar-icon"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
-                  onClick={() => { setUserMenuOpen((v) => !v); setNotifOpen(false); setSearchOpen(false) }}
+                  onClick={() => {
+                    setUserMenuOpen(v => !v);
+                    setNotifOpen(false);
+                    setSearchOpen(false);
+                  }}
                   aria-label="Меню профиля"
                   aria-controls="profile-menu"
                   aria-expanded={userMenuOpen}
@@ -227,7 +384,11 @@ export default function Layout() {
                   className="topbar-icon"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
-                  onClick={() => { setUserMenuOpen((v) => !v); setNotifOpen(false); setSearchOpen(false) }}
+                  onClick={() => {
+                    setUserMenuOpen(v => !v);
+                    setNotifOpen(false);
+                    setSearchOpen(false);
+                  }}
                   aria-label="Меню профиля"
                   aria-controls="profile-menu"
                   aria-expanded={userMenuOpen}
@@ -237,42 +398,55 @@ export default function Layout() {
               )}
               {userMenuOpen && (
                 <>
-                  <div className="fixed inset-0 z-40 cursor-default" onClick={() => setUserMenuOpen(false)} aria-hidden />
-                  <div
-                    id="profile-menu"
-                    role="region"
-                    aria-labelledby="profile-menu-button"
-                    className="absolute right-0 top-[40px] z-50 w-56 bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
-                  >
-                    <div className="px-3 pt-2.5 pb-2 border-b border-line mb-1">
-                      <div className="text-[13px] font-medium text-ink [overflow-wrap:anywhere]">{user?.name || user?.email}</div>
-                      <div className="text-[11.5px] text-ink-soft truncate">
-                        {isDoctor ? 'врач клиники' : 'пациент'}
-                      </div>
+                  {!isMobile && (
+                    <div
+                      className="fixed inset-0 z-40 cursor-default"
+                      onClick={() => setUserMenuOpen(false)}
+                      aria-hidden
+                    />
+                  )}
+                  {isMobile ? (
+                    createPortal(
+                      <>
+                        <div
+                          className="sheet-scrim"
+                          onClick={() => setUserMenuOpen(false)}
+                          aria-hidden
+                        />
+                        <div
+                          className="sheet"
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label="Меню профиля"
+                        >
+                          <div className="sheet-grip" aria-hidden />
+                          <div className="sheet-panel">{userMenuContent}</div>
+                        </div>
+                      </>,
+                      document.body
+                    )
+                  ) : (
+                    <div
+                      id="profile-menu"
+                      role="region"
+                      aria-labelledby="profile-menu-button"
+                      className="absolute right-0 top-[40px] z-50 w-56 bg-white border border-line rounded-2xl p-1 flex flex-col shadow-float"
+                    >
+                      {userMenuContent}
                     </div>
-                    <button
-                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
-                      onClick={() => { setUserMenuOpen(false); navigate('/profile') }}
-                    >
-                      Профиль
-                    </button>
-                    <button
-                      className="text-left text-[13px] text-ink px-3 py-2 rounded-md hover:bg-teal-bg transition-quick"
-                      onClick={handleLogout}
-                    >
-                      Выйти
-                    </button>
-                  </div>
+                  )}
                 </>
               )}
             </div>
           </div>
         </div>
 
-        {/* Контекстная полоса: действия раздела + контакты (СберЗдоровье) */}
-        <div className="border-t border-line/70 bg-kelp">
-          {searchOpen ? (
-            <form className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 py-2.5" onSubmit={submitSearch}>
+        {searchOpen && (
+          <div className="border-t border-line/70 bg-kelp">
+            <form
+              className="max-w-[1240px] w-full mx-auto px-5 sm:px-10 py-2.5"
+              onSubmit={submitSearch}
+            >
               <div className="search-row">
                 <Icon name="search" size={17} className="opacity-45" />
                 <input
@@ -280,33 +454,16 @@ export default function Layout() {
                   type="text"
                   placeholder={isDoctor ? 'Имя или email пациента…' : 'Поиск по замерам…'}
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={e => setQuery(e.target.value)}
                   aria-label="Поиск"
                 />
-                <button type="submit" className="btn btn-primary btn-sm">Найти</button>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Найти
+                </button>
               </div>
             </form>
-          ) : (
-            <div className="hidden md:flex max-w-[1240px] w-full mx-auto px-5 sm:px-10 min-h-11 items-center gap-6 ctx-bar">
-              <div className="hidden md:flex items-center gap-6">
-                {isDoctor ? (
-                  <>
-                    <Link to="/patients?view=signals" aria-current={signalsView ? 'page' : undefined} className="ctx-link"><Icon name="alarm" size={14} /> Сигналы пациентов{notif.unread > 0 && ` · ${notif.unread}`}</Link>
-                  </>
-                ) : (
-                  <>
-                    <NavLink to="/new" className="ctx-link"><Icon name="pressure" size={14} /> Новый замер</NavLink>
-                    <Link to="/medcard?tab=overview#visits-section" className="ctx-link"><Icon name="calendar" size={14} /> Приёмы</Link>
-                    <Link to="/medcard?tab=docs" className="ctx-link"><Icon name="doc" size={14} /> Документы</Link>
-                  </>
-                )}
-              </div>
-              <div className="ml-auto hidden sm:flex items-center gap-5 text-ink-soft">
-                <a href={`tel:${brand.phone.replace(/[^0-9+]/g, '')}`} className="ctx-link tabular-nums">{brand.phone}</a>
-              </div>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
       <main
@@ -328,14 +485,21 @@ export default function Layout() {
         </span>
       </footer>
 
-      <nav className="clinic-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line" aria-label="Основная навигация">
+      <nav
+        className="clinic-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line"
+        aria-label="Основная навигация"
+      >
         <div className="grid grid-cols-5">
-          {navItems.map((item) => <NavigationLink key={item.to} item={item} mobile />)}
-          <NavigationLink mobile unread={isDoctor ? notif.unread : 0}
-                          item={isDoctor ? { to: '/patients?view=signals', label: 'Сигналы', icon: 'alarm' }
-                            : { to: '/new', label: 'Замер', icon: 'pressure' }} />
+          {navItems.map(item => (
+            <NavigationLink
+              key={item.to}
+              item={item}
+              mobile
+              unread={item.badge ? notif.unread : 0}
+            />
+          ))}
         </div>
       </nav>
     </div>
-  )
+  );
 }

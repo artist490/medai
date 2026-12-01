@@ -1,0 +1,1067 @@
+/* Ассистент: лента сообщений и поле ввода в стиле ChatGPT */
+/* Liquid Glass: материал поверхностей чата (наследуется дочерними элементами) */
+.gpt-chat {
+  --glass-fill: linear-gradient(160deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.65);
+  --glass-blur: blur(28px) saturate(200%) brightness(1.05);
+  --glass-shadow:
+    0 12px 32px rgba(11, 43, 69, 0.12),
+    0 2px 6px rgba(11, 43, 69, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 -10px 18px -12px rgba(255, 255, 255, 0.6);
+  position: relative;
+  z-index: 0;
+  display: flex;
+  gap: 20px;
+  height: calc(100dvh - 200px - env(safe-area-inset-bottom, 0px));
+  min-height: 420px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+@media (min-width: 1024px) {
+  .gpt-chat { height: calc(100dvh - 120px); }
+}
+
+/* Цветовые пятна под стеклом: без них блюр незаметен на плоском фоне */
+.gpt-chat::before {
+  content: "";
+  position: absolute;
+  inset: -40px -24px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 15% 28%, rgba(96, 128, 255, 0.4), transparent 40%),
+    radial-gradient(circle at 86% 58%, rgba(30, 58, 138, 0.28), transparent 42%),
+    radial-gradient(circle at 55% 100%, rgba(120, 210, 255, 0.38), transparent 40%),
+    radial-gradient(circle at 94% 8%, rgba(255, 170, 210, 0.24), transparent 36%);
+  filter: blur(18px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .gpt-chat {
+    --glass-fill: #fff;
+    --glass-blur: none;
+  }
+}
+
+.gpt-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 768px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Список диалогов */
+.gpt-side {
+  flex: none;
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding-right: 16px;
+  border-right: 1px solid var(--color-divider);
+}
+
+.gpt-side-head { display: flex; }
+
+.gpt-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink);
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.gpt-new:hover:not(:disabled) {
+  background: var(--color-teal-bg);
+  border-color: var(--color-teal-dark);
+}
+
+.gpt-new:disabled,
+.gpt-side-clear:disabled,
+.gpt-conv-open:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.gpt-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--color-muted);
+  border: 1px solid var(--color-divider);
+  border-radius: 8px;
+}
+
+.gpt-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.gpt-side-empty {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.gpt-conv-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.gpt-conv {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.gpt-conv:hover,
+.gpt-conv.is-active {
+  background: var(--color-deep);
+}
+
+.gpt-conv-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.gpt-conv-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.gpt-conv-meta {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-conv-actions {
+  display: flex;
+  gap: 2px;
+  padding-right: 6px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.gpt-conv:hover .gpt-conv-actions,
+.gpt-conv:focus-within .gpt-conv-actions,
+.gpt-conv.is-active .gpt-conv-actions {
+  opacity: 1;
+}
+
+.gpt-conv-edit {
+  width: calc(100% - 12px);
+  height: 34px;
+  margin: 2px 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: #fff;
+  border: 1px solid var(--color-teal-dark);
+  border-radius: 8px;
+  outline: none;
+}
+
+.gpt-side-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px 4px 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-muted);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-divider);
+  cursor: pointer;
+}
+
+.gpt-side-clear:hover:not(:disabled) {
+  color: var(--color-coral-dark);
+}
+
+.gpt-scrim { display: none; }
+
+.gpt-drawer-toggle,
+.gpt-new-mobile { display: none; }
+
+@media (max-width: 1023px) {
+  .gpt-side {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(300px, 86%);
+    padding: 16px 14px;
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-soft);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s ease;
+  }
+
+  .gpt-chat.is-drawer-open .gpt-side {
+    transform: none;
+    visibility: visible;
+  }
+
+  .gpt-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    padding: 0;
+    border: 0;
+    background: rgba(15, 23, 42, 0.28);
+    cursor: pointer;
+  }
+
+  .gpt-drawer-toggle,
+  .gpt-new-mobile { display: inline-flex; }
+
+  .gpt-side { border-right: 0; padding-right: 14px; }
+}
+
+.gpt-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 4px 4px;
+}
+
+.gpt-title-logo {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.gpt-title-logo img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.gpt-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.gpt-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* лента проходит под плавающей панелью ввода — отступ снизу держит последние сообщения над ней */
+  padding: 8px 4px 150px;
+  scroll-padding-bottom: 150px;
+}
+
+/* Приветствие */
+.gpt-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 100%;
+  padding: 24px 0;
+}
+
+.gpt-welcome-mark {
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #eef7fb 0%, #e6f4f9 55%, #e9f1fd 100%);
+  border: 1px solid rgba(36, 71, 181, 0.08);
+  box-shadow: 0 10px 24px -14px rgba(16, 42, 67, 0.35);
+  margin-bottom: 14px;
+}
+
+.gpt-welcome-logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.gpt-welcome h2 {
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.gpt-welcome p {
+  margin-top: 6px;
+  max-width: 420px;
+  font-size: 15px;
+  color: var(--color-muted);
+}
+
+.gpt-suggestions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  margin-top: 24px;
+}
+
+.gpt-suggestion {
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.gpt-suggestion:hover {
+  background: var(--color-teal-bg);
+  border-color: var(--color-teal-dark);
+}
+
+/* Лента сообщений */
+.gpt-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.gpt-row {
+  display: flex;
+  gap: 12px;
+}
+
+.gpt-row--user {
+  justify-content: flex-end;
+}
+
+.gpt-bubble-user {
+  max-width: 85%;
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-deep);
+  border-radius: 20px;
+}
+
+.gpt-avatar {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-teal-dark);
+  background: #fff;
+  border: 1px solid var(--color-line);
+  overflow: hidden;
+}
+
+.gpt-avatar-mark {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.gpt-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.gpt-md p { margin: 0 0 10px; }
+.gpt-md p:last-child { margin-bottom: 0; }
+.gpt-md ul { list-style: disc; padding-left: 22px; margin: 0 0 10px; }
+.gpt-md li { margin: 2px 0; }
+.gpt-md strong { font-weight: 600; }
+
+.gpt-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.gpt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-sources {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gpt-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.gpt-icon-btn:hover {
+  background: var(--color-deep);
+  color: var(--color-ink);
+}
+
+/* Индикатор ответа */
+.gpt-typing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+}
+
+.gpt-typing span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-muted);
+  animation: gpt-blink 1.2s infinite ease-in-out both;
+}
+
+.gpt-typing span:nth-child(2) { animation-delay: 0.15s; }
+.gpt-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes gpt-blink {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gpt-typing span { animation: none; opacity: 0.6; }
+}
+
+/* Нижняя панель: ошибка, поле ввода, пояснения */
+.gpt-dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding-top: 8px;
+}
+
+.gpt-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--color-coral-dark);
+  background: #fff;
+  border: 1px solid var(--color-coral-dark);
+  border-radius: 12px;
+}
+
+.gpt-error span { flex: 1; }
+
+.gpt-composer {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  border-radius: 26px;
+  box-shadow: var(--glass-shadow);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* Блик по верхней кромке стекла */
+.gpt-composer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.22) 100%);
+}
+
+.gpt-composer:focus-within {
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 10px 34px rgba(30, 58, 138, 0.14),
+    0 0 0 3px rgba(74, 103, 208, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.gpt-composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 200px;
+  padding: 9px 0;
+  font: inherit;
+  font-size: 16px; /* 16px — без масштабирования на iOS */
+  line-height: 1.5;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+.gpt-composer textarea::placeholder {
+  color: var(--color-muted);
+}
+
+.gpt-send {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(180deg, #3152b8 0%, var(--color-teal-dark) 100%);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(30, 58, 138, 0.3);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.gpt-send:hover:not(:disabled) {
+  background: var(--color-teal-deep);
+}
+
+.gpt-send:disabled {
+  color: var(--color-muted);
+  background: var(--color-divider);
+  cursor: default;
+}
+
+.gpt-disclaimer {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-details {
+  margin-top: 4px;
+  text-align: left;
+}
+
+.gpt-details summary {
+  display: inline-block;
+  cursor: pointer;
+  color: var(--color-teal-dark);
+}
+
+.gpt-details div {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Графики и карточки действий */
+.gpt-chart {
+  max-width: 420px;
+  margin: 12px 0 0;
+  padding: 12px 14px 10px;
+  color: var(--color-teal-dark);
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.gpt-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.gpt-chart-title { font-weight: 600; }
+
+.gpt-chart-count {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gpt-chart-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-chart-meta time { margin-left: auto; }
+
+.gpt-action {
+  max-width: 480px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  border-left: 3px solid var(--color-teal-dark);
+  box-shadow: var(--glass-shadow);
+  border-radius: 12px;
+}
+
+.gpt-action--confirmed,
+.gpt-action--cancelled,
+.gpt-action--expired {
+  border-left-color: var(--color-line);
+}
+
+.gpt-action-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink);
+}
+
+.gpt-action-label { font-weight: 600; }
+
+.gpt-action-status {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-action-text {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  color: var(--color-ink);
+}
+
+.gpt-action-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gpt-action-until {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-action-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.gpt-action-cancel,
+.gpt-action-confirm {
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.gpt-action-cancel {
+  color: var(--color-ink);
+  background: #fff;
+  border: 1px solid var(--color-line);
+}
+
+.gpt-action-confirm {
+  color: #fff;
+  background: var(--color-teal-dark);
+  border: 1px solid var(--color-teal-dark);
+}
+
+.gpt-action-cancel:hover:not(:disabled) { background: var(--color-deep); }
+.gpt-action-confirm:hover:not(:disabled) { background: var(--color-teal-deep); }
+.gpt-action-cancel:disabled,
+.gpt-action-confirm:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.gpt-action-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-coral-dark);
+}
+
+/* Быстрые ответы под сообщением */
+.gpt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gpt-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-teal-dark);
+  text-decoration: none;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  border-radius: 8px;
+  box-shadow: var(--glass-shadow);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.gpt-chip:hover:not(:disabled) {
+  background: var(--color-teal-bg);
+  border-color: var(--color-teal-dark);
+}
+
+.gpt-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---- Кнопка «+» и меню: файлы и режимы ассистента ---- */
+.gpt-plus {
+  position: relative;
+  z-index: 2; /* выше блика .gpt-composer::after */
+  flex-shrink: 0;
+}
+
+.gpt-plus-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-soft);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--color-divider);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.gpt-plus-btn:hover,
+.gpt-plus-btn[data-open] {
+  background: #fff;
+}
+
+.gpt-plus-btn[data-open] {
+  transform: rotate(45deg);
+}
+
+.gpt-plus-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: 288px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-soft);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+.gpt-menu-title {
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.gpt-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.gpt-menu-item:hover,
+.gpt-menu-item:focus-visible {
+  background: var(--color-canvas);
+  outline: none;
+}
+
+.gpt-menu-icon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-teal-dark);
+  background: var(--color-teal-bg);
+  border-radius: 8px;
+}
+
+.gpt-menu-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.gpt-menu-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gpt-menu-text small {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-menu-check {
+  flex-shrink: 0;
+  color: var(--color-teal-dark);
+}
+
+/* ---- Строка над полем: режим и вложения ---- */
+.gpt-composer-top {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 4px 2px;
+}
+
+.gpt-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-teal-dark);
+  background: var(--color-teal-bg);
+  border-radius: 999px;
+}
+
+.gpt-mode-pill button {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.gpt-mode-pill button:hover {
+  background: rgba(30, 58, 138, 0.12);
+}
+
+.gpt-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+}
+
+.gpt-attachment--error {
+  border-color: var(--color-danger);
+}
+
+.gpt-attachment-thumb {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.gpt-attachment-doc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-teal-dark);
+  background: var(--color-teal-bg);
+}
+
+.gpt-attachment-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.gpt-attachment-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gpt-attachment-state {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.gpt-attachment--error .gpt-attachment-state {
+  color: var(--color-danger);
+}
+
+.gpt-attachment > button {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.gpt-attachment > button:hover {
+  background: var(--color-canvas);
+}
+
+/* ---- Файлы в сообщении пользователя ---- */
+.gpt-msg-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.gpt-msg-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 9px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}

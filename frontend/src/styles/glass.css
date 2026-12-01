@@ -1,0 +1,473 @@
+/* ============================================================
+   «Жидкое стекло» — сквозной слой поверх темы.
+   Стеклянные поверхности, мягкая подложка-градиент, чтобы стеклу
+   было что преломлять, и нативный мобильный слой: safe-area,
+   плавающий таб-бар, шторки вместо выпадающих меню, пружинные
+   переходы и тактильный отклик.
+   ============================================================ */
+
+:root {
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+  --glass-fill: rgba(255, 255, 255, 0.6);
+  --glass-fill-strong: rgba(255, 255, 255, 0.78);
+  --glass-fill-soft: rgba(255, 255, 255, 0.38);
+  --glass-stroke: rgba(255, 255, 255, 0.8);
+  --glass-stroke-soft: rgba(255, 255, 255, 0.55);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 18px 44px -24px rgba(11, 43, 69, 0.55);
+  --glass-shadow-soft: 0 10px 26px -20px rgba(11, 43, 69, 0.45);
+  --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- Подложка: мягкий градиентный «воздух» ---------- */
+
+body {
+  background: var(--color-canvas);
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background-color: var(--color-canvas);
+}
+
+/* Подложка-«воздух»: фиксированная, не ездит при прокрутке */
+.app-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(52% 34% at 6% -6%, rgba(125, 211, 252, 0.45), transparent 62%),
+    radial-gradient(44% 30% at 98% 0%, rgba(199, 210, 254, 0.5), transparent 66%),
+    radial-gradient(62% 42% at 50% 106%, rgba(204, 251, 241, 0.5), transparent 70%);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Стеклянные поверхности ---------- */
+
+.panel,
+.stat-card,
+.stat-strip,
+.metric-cell,
+.bento-tile,
+.bento-rail,
+.icon-tile,
+.hero-card,
+.doc-block,
+.result-overview {
+  background: var(--glass-fill);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  box-shadow: var(--glass-shadow-soft), var(--glass-inner);
+}
+
+.stat-card--primary,
+.bento-tile--hero {
+  background: var(--glass-fill-strong);
+}
+
+/* Статусные подложки сохраняют оттенок, но остаются стеклянными */
+.result-overview--alarm {
+  background: rgba(252, 242, 241, 0.72);
+}
+
+/* Утопленные блоки: стекло слабее, чтобы вложенность читалась */
+.recessed,
+.panel--recessed {
+  background: var(--glass-fill-soft);
+  border-color: var(--glass-stroke-soft);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Промо-полоса и ленты внутри карточек */
+.promo-band {
+  border-color: var(--glass-stroke);
+  box-shadow: var(--glass-shadow-soft), var(--glass-inner);
+}
+
+.list-row {
+  background: transparent;
+}
+
+.flex-item-row:hover,
+.bento-rail-row:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Поля ввода и поиск — стеклянные */
+.flip-input,
+.search-row {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: var(--glass-inner);
+}
+
+.flip-input:focus {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(30, 58, 138, 0.45);
+}
+
+/* ---------- Кнопки ---------- */
+
+.btn {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s var(--ease-glass);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #2b51c9 0%, #2447b5 100%);
+  box-shadow:
+    0 12px 24px -14px rgba(36, 71, 181, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2f56d2 0%, #1d3ea6 100%);
+}
+.btn-primary:active:not(:disabled) {
+  background: linear-gradient(180deg, #2447b5 0%, #1a3594 100%);
+}
+
+.btn-ghost {
+  background: var(--glass-fill);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  box-shadow: var(--glass-shadow-soft), var(--glass-inner);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(30, 58, 138, 0.35);
+}
+
+.btn-on {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: var(--glass-inner);
+  color: var(--color-teal-deep);
+}
+
+.btn-on:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.btn-navy {
+  background: linear-gradient(180deg, #1a3a56 0%, #102a43 100%);
+  box-shadow:
+    0 12px 26px -14px rgba(16, 42, 67, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Чипы-фильтры */
+.chip-btn {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: var(--glass-inner);
+}
+
+.chip-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(30, 58, 138, 0.35);
+}
+
+/* Вход и регистрация: поля тоже стеклянные */
+.access-page .flip-input,
+.access-page select.flip-input {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: var(--glass-inner);
+}
+
+.access-page .flip-input:focus {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* Всплывающие панели: уведомления, меню профиля, сайдбар чата */
+.clinic-notifications,
+#profile-menu,
+.gpt-side {
+  background: var(--glass-fill-strong);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+}
+
+/* Индикатор вкладок — стеклянная таблетка */
+.flow-indicator--bar {
+  background: var(--glass-fill-strong);
+  border: 1px solid var(--glass-stroke);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  box-shadow: var(--glass-inner);
+}
+
+/* Чат: кнопки и карточки в том же стекле */
+.gpt-new,
+.gpt-action-cancel,
+.gpt-chart,
+.gpt-plus-menu {
+  background: var(--glass-fill-strong);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--glass-shadow-soft), var(--glass-inner);
+}
+
+.gpt-icon-btn,
+.gpt-plus-btn {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+}
+
+.gpt-suggestion {
+  background: var(--glass-fill);
+  border-color: var(--glass-stroke);
+  backdrop-filter: blur(14px) saturate(175%);
+  -webkit-backdrop-filter: blur(14px) saturate(175%);
+  box-shadow: var(--glass-shadow-soft), var(--glass-inner);
+}
+
+.gpt-suggestion:hover {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+/* Нативный мобильный слой */
+
+@media (max-width: 1023px) {
+  /* Верхний вырез экрана: шапка не должна заезжать под «чёлку» */
+  .clinic-topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  /* Плавающий стеклянный таб-бар, как в мобильных приложениях */
+  .clinic-mobile-nav {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: transparent;
+    border-top: none;
+    pointer-events: none;
+  }
+
+  .clinic-mobile-nav > div {
+    pointer-events: auto;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 5px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--glass-stroke);
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    box-shadow:
+      0 20px 44px -20px rgba(11, 43, 69, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .clinic-nav-link--mobile {
+    border-top: none;
+    border-radius: 18px;
+    min-height: 54px;
+    padding: 6px 2px;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition:
+      background-color 0.18s ease,
+      color 0.18s ease,
+      transform 0.14s var(--ease-glass);
+  }
+
+  .clinic-nav-link--mobile.is-active {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--color-brand, var(--color-teal-dark));
+    font-weight: 650;
+    box-shadow:
+      0 8px 18px -12px rgba(11, 43, 69, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  /* Содержимое не уезжает под плавающий таб-бар */
+  .clinic-main {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Меню и список уведомлений на телефоне рендерятся шторкой (см. Layout.tsx) */
+
+  /* Иконки шапки: без выделения текста при нажатии */
+  .clinic-topbar .topbar-icon {
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Поля крупнее: без зума при фокусе в iOS */
+  .flip-input,
+  .search-row input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Пружинный переход между экранами */
+  .page-enter {
+    animation: page-slide-in 0.32s var(--ease-glass) both;
+  }
+}
+
+/* ---------- Шторка снизу (мобильный) ---------- */
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(11, 43, 69, 0.26);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: fade-in 0.2s ease both;
+}
+
+.sheet {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  z-index: 46;
+  max-height: 72dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 8px 10px;
+  border-radius: 26px;
+  background: var(--glass-fill-strong);
+  border: 1px solid var(--glass-stroke);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    0 30px 70px -30px rgba(11, 43, 69, 0.6),
+    var(--glass-inner);
+  animation: sheet-in 0.32s var(--ease-glass) both;
+}
+
+.sheet-grip {
+  width: 38px;
+  height: 5px;
+  margin: 6px auto 10px;
+  border-radius: 999px;
+  background: rgba(11, 43, 69, 0.16);
+}
+
+.sheet-panel {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Тактильный отклик: лёгкое «утапливание» под пальцем */
+@media (hover: none) {
+  .btn:active:not(:disabled),
+  .chip-btn:active:not(:disabled),
+  .clinic-nav-link--mobile:active,
+  .gpt-suggestion:active,
+  .list-row:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Уважаем системную настройку «меньше движения» */
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-scrim {
+    animation: none;
+  }
+
+  .page-enter {
+    animation: none;
+  }
+}
+
+/* Уважаем системные настройки прозрачности */
+@media (prefers-reduced-transparency: reduce) {
+  .panel,
+  .stat-card,
+  .stat-strip,
+  .metric-cell,
+  .bento-tile,
+  .icon-tile,
+  .recessed,
+  .panel--recessed,
+  .flip-input,
+  .search-row,
+  .btn-ghost,
+  .btn-on,
+  .chip-btn,
+  .clinic-notifications,
+  #profile-menu,
+  .gpt-side {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

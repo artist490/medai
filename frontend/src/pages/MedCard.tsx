@@ -5,8 +5,6 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import * as api from '../api'
 import { Icon } from '../components/Icon'
 import EmptyArt from '../components/EmptyArt'
-import ArtSlot from '../components/art/ArtSlot'
-import CheckupHorizon from '../components/art/CheckupHorizon'
 import RiskSystems from '../components/RiskSystems'
 import AnamnesisSurvey from '../components/AnamnesisSurvey'
 import MeasurementsHistory from '../components/MeasurementsHistory'
@@ -409,9 +407,6 @@ export default function MedCard() {
 
         {/* Промо чек-апа — полоса на всю ширину хаба */}
         <div className="bento-tile bento-tile--promo no-print" aria-labelledby="checkup-title">
-          <ArtSlot slot="medcard-checkup" variant="band">
-            <CheckupHorizon />
-          </ArtSlot>
           <div className="promo-band-body">
             <h2 id="checkup-title" className="text-[19px] font-medium tracking-[-0.02em] text-ink">
               Годовой чек-ап

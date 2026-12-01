@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { useAuth } from '../auth'
 import { brand } from '../brand'
-import AuthAside from '../components/AuthAside'
 import BrandLockup from '../components/BrandLockup'
 
 export default function Login() {
@@ -113,8 +112,6 @@ export default function Login() {
             <p>Сервис не заменяет консультацию врача.</p>
           </footer>
         </section>
-
-        <AuthAside />
       </div>
     </main>
   )

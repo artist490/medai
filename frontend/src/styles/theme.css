@@ -418,7 +418,7 @@ h1, h2, h3, h4 {
   white-space: nowrap;
 }
 
-/* ---------- Главная карточка обзора: давление + тиловый декор ---------- */
+/* ---------- Главная карточка обзора: давление ---------- */
 .hero-card {
   position: relative;
   overflow: hidden;
@@ -427,32 +427,8 @@ h1, h2, h3, h4 {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-card);
 }
-.hero-card::before {
-  content: '';
-  position: absolute;
-  top: -140px;
-  right: -80px;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(30, 58, 138, 0.13) 0%, rgba(30, 58, 138, 0) 68%);
-  pointer-events: none;
-}
-.hero-card::after {
-  content: '';
-  position: absolute;
-  top: -90px;
-  right: -90px;
-  width: 300px;
-  height: 300px;
-  border-radius: 50%;
-  border: 1px solid rgba(30, 58, 138, 0.18);
-  pointer-events: none;
-}
 @media (max-width: 640px) {
   .hero-card { border-radius: var(--radius-card); padding: 20px; }
-  .hero-card::before { width: 300px; height: 300px; top: -110px; right: -110px; }
-  .hero-card::after { display: none; }
 }
 
 /* Спарклайн в правой части главной карточки */
@@ -716,18 +692,6 @@ h1, h2, h3, h4 {
   :root { --pad-card: 20px; }
   .stat-card--hero { padding: 20px; }
 }
-
-/* Тёмно-синий акцентный блок — как «Your Date» в референсе */
-.stat-card--hero-gradient {
-  background: linear-gradient(160deg, #15395a 0%, #0b2b45 100%);
-  border: 1px solid var(--color-teal-deep);
-  color: #ffffff;
-}
-.stat-card--hero-gradient .stat-label { color: #a9c2d4; }
-.stat-card--hero-gradient .stat-value { color: #ffffff; }
-.stat-card--hero-gradient .stat-unit { color: #a9c2d4; }
-.stat-card--hero-gradient .hero-pill { color: #c9dbe8; }
-.stat-card--hero-gradient .eyebrow { color: #a9c2d4; }
 
 /* Статус-маркер: точка + текст */
 .hero-pill {
@@ -1617,16 +1581,6 @@ input[type="number"]::-webkit-outer-spin-button {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-
-.ctx-bar { font-size: 12.5px; }
-.ctx-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-ink-soft);
-  transition: color 0.14s ease;
-}
-.ctx-link:hover { color: var(--color-teal-dark); }
 
 /* Мини-карточка действия */
 .mini-action {

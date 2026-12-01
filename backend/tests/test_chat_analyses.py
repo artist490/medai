@@ -265,5 +265,6 @@ class TestToolRegistry:
         """Определение без исполнителя — молчаливый отказ модели в рантайме."""
         patient = {t["function"]["name"] for t in chat_agent.PATIENT_TOOLS}
         doctor = {t["function"]["name"] for t in chat_agent.DOCTOR_TOOLS}
-        assert patient == set(chat_agent.PATIENT_EXECUTORS)
+        # Инструменты с побочными эффектами (график, предложение записи) обрабатывает run()
+        assert patient == set(chat_agent.PATIENT_EXECUTORS) | chat_agent.PATIENT_ONLY_TOOLS
         assert doctor == set(chat_agent.DOCTOR_EXECUTORS)

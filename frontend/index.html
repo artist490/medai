@@ -2,13 +2,31 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: приложение рисуется под вырезом и «домашним» индикатором -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#1e3a8a" />
+    <meta name="theme-color" content="#f4f6f8" />
+    <!-- Нативный режим: добавить на домашний экран и открывать без адресной строки -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Спектр" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Спектр-Диагностика — здоровье под контролем</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2313b5b0'/><rect x='43' y='22' width='14' height='56' rx='4' fill='white'/><rect x='22' y='43' width='56' height='14' rx='4' fill='white'/></svg>" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2313b5b0'/><rect x='43' y='22' width='14' height='56' rx='4' fill='white'/><rect x='22' y='43' width='56' height='14' rx='4' fill='white'/></svg>"
+    />
     <style>
-      html { background: #edeff3; }
+      html {
+        background: #f0f3f8;
+      }
+      /* Пока не отрисовался React — фон как в приложении, без белой вспышки */
+      #root {
+        min-height: 100dvh;
+      }
     </style>
   </head>
   <body>

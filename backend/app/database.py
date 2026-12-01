@@ -91,12 +91,36 @@ CREATE TABLE IF NOT EXISTS doctor_notes (
     created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
-CREATE TABLE IF NOT EXISTS chat_messages (
+CREATE TABLE IF NOT EXISTS chat_conversations (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role       TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-    content    TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    title      TEXT NOT NULL DEFAULT 'Новый диалог',
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conversation_id INTEGER REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    role            TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    content         TEXT NOT NULL,
+    meta            TEXT,  -- JSON: инструменты, графики, чипы, id действий (только у ответов ассистента)
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Действия, которые агент предлагает, но выполняет только после подтверждения пациентом
+CREATE TABLE IF NOT EXISTS chat_actions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conversation_id INTEGER REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL CHECK (kind IN ('symptom_note', 'measurement')),
+    payload         TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'confirmed', 'cancelled', 'expired')),
+    result_id       INTEGER,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    expires_at      TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -178,6 +202,9 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires       ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_documents_user         ON documents (user_id, uploaded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_documents_ocr_queue    ON documents (ocr_status, id);
 CREATE INDEX IF NOT EXISTS idx_chat_user              ON chat_messages (user_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_conversation      ON chat_messages (conversation_id, id);
+CREATE INDEX IF NOT EXISTS idx_chat_conv_user         ON chat_conversations (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_actions_user      ON chat_actions (user_id, id);
 CREATE INDEX IF NOT EXISTS idx_visits_patient         ON visits (patient_id, status);
 CREATE INDEX IF NOT EXISTS idx_doctor_notes_analysis  ON doctor_notes (analysis_id);
 CREATE INDEX IF NOT EXISTS idx_audit_user_time        ON audit_log (user_id, created_at DESC);
@@ -305,6 +332,25 @@ def _rebuild_users(db: sqlite3.Connection) -> None:
         db.execute("PRAGMA foreign_keys=ON")
 
 
+def _migrate_chat(db: sqlite3.Connection) -> None:
+    """Диалоги чата: колонки у старых баз и перенос прежней переписки в диалог «Ранее»."""
+    msg_columns = {row["name"] for row in db.execute("PRAGMA table_info(chat_messages)").fetchall()}
+    if "conversation_id" not in msg_columns:
+        db.execute("ALTER TABLE chat_messages ADD COLUMN conversation_id INTEGER "
+                   "REFERENCES chat_conversations(id) ON DELETE CASCADE")
+    if "meta" not in msg_columns:
+        db.execute("ALTER TABLE chat_messages ADD COLUMN meta TEXT")
+    orphans = db.execute(
+        "SELECT DISTINCT user_id FROM chat_messages WHERE conversation_id IS NULL"
+    ).fetchall()
+    for row in orphans:
+        cursor = db.execute(
+            "INSERT INTO chat_conversations (user_id, title) VALUES (?, 'Ранее')", (row["user_id"],))
+        db.execute(
+            "UPDATE chat_messages SET conversation_id = ? WHERE user_id = ? AND conversation_id IS NULL",
+            (cursor.lastrowid, row["user_id"]))
+
+
 def _migrate(db: sqlite3.Connection) -> None:
     """Лёгкие миграции для БД, созданных до версии для клиники."""
     columns = {row["name"] for row in db.execute("PRAGMA table_info(users)").fetchall()}
@@ -338,6 +384,7 @@ def _migrate(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE analyses ADD COLUMN doctor_seen_at TEXT")
     if "urgent" not in anal_columns:
         db.execute("ALTER TABLE analyses ADD COLUMN urgent INTEGER CHECK (urgent IN (0, 1))")
+    _migrate_chat(db)
     doc_columns = {row["name"] for row in db.execute("PRAGMA table_info(documents)").fetchall()}
     if doc_columns and "ocr_status" not in doc_columns:
         for ddl in (

@@ -307,7 +307,7 @@ export default function Dashboard() {
               <section className="pm-section" aria-labelledby="dashboard-history">
                 <div className="pm-section-heading">
                   <h2 id="dashboard-history">Последние записи</h2>
-                  <Link className="pm-link" to="/history">Вся история <Icon name="chevron" size={15} /></Link>
+                  <Link className="pm-link" to="/medcard?tab=meas">Вся история <Icon name="chevron" size={15} /></Link>
                 </div>
                 <ul className="pm-history">
                   {items.slice(0, 6).map((item) => {
