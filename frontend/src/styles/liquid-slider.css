@@ -2,8 +2,8 @@
 
 .lg-slider {
   --lg-complete: 0;
-  --lg-knob: 52px;
-  --lg-height: 34px;
+  --lg-knob: 44px;
+  --lg-height: 30px;
   --lg-checked: var(--color-brand, #2447b5);
   --lg-radius: 999px;
   position: relative;
@@ -64,9 +64,9 @@
   overflow: hidden;
   background: radial-gradient(
     130% 130% at 28% 18%,
-    rgba(255, 255, 255, 0.95),
-    rgba(255, 255, 255, 0.34) 46%,
-    rgba(255, 255, 255, 0.12) 74%
+    rgba(255, 255, 255, 0.97),
+    rgba(255, 255, 255, 0.82) 48%,
+    rgba(255, 255, 255, 0.6) 76%
   );
   border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
@@ -82,14 +82,17 @@
     scale 0.2s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
-/* Внутри линзы — размытая копия трека: стекло преломляет цвет заливки */
+/* Внутри линзы — размытая копия трека: стекло преломляет цвет заливки.
+   Пока ползунок не трогают, линза матовая; при перетаскивании «жидкость»
+   проявляется внутри стекла. */
 .lg-knob-inner {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
   filter: blur(4px);
-  opacity: 0.95;
+  opacity: 0;
+  transition: opacity 0.18s var(--ease-glass);
 }
 
 .lg-strip {
@@ -193,8 +196,19 @@
   cursor: not-allowed;
 }
 
+/* Активное состояние: стекло становится прозрачным и показывает жидкость */
 .lg-slider[data-active='true'] .lg-knob {
-  scale: 1.1;
+  scale: 1.12;
+  background: radial-gradient(
+    130% 130% at 28% 18%,
+    rgba(255, 255, 255, 0.6),
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0.05) 76%
+  );
+}
+
+.lg-slider[data-active='true'] .lg-knob-inner {
+  opacity: 1;
 }
 
 .lg-slider[data-disabled='true'] {
