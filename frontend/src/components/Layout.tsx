@@ -5,6 +5,7 @@ import * as api from '../api';
 import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { Icon } from './Icon';
+import { GlassLensDefs } from './GlassLens';
 import { GlassFilterDefs, LiquidSwitcher } from './LiquidSwitcher';
 import type { IconName } from './Icon';
 import type { NotificationItem } from '../types';
@@ -262,6 +263,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen flex flex-col app-shell">
       <GlassFilterDefs />
+      <GlassLensDefs />
       <a href="#main-content" className="skip-link">
         Перейти к основному содержимому
       </a>
@@ -289,7 +291,7 @@ export default function Layout() {
 
           <div className="ml-auto flex items-center gap-1">
             <button
-              className="topbar-icon"
+              className="topbar-icon glass-lens glass-lens--round"
               ref={searchButtonRef}
               onClick={() => {
                 setSearchOpen(v => !v);
@@ -305,7 +307,7 @@ export default function Layout() {
             {/* Колокольчик (Б2): бейдж с числом и выпадающий список, клик ведёт к цели */}
             <div className="relative">
               <button
-                className="topbar-icon"
+                className="topbar-icon glass-lens glass-lens--round"
                 ref={notifButtonRef}
                 title="Уведомления"
                 aria-label={
@@ -369,7 +371,7 @@ export default function Layout() {
             <div className="relative">
               {isDoctor ? (
                 <button
-                  className="topbar-icon"
+                  className="topbar-icon glass-lens glass-lens--round"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
                   onClick={() => {
@@ -385,7 +387,7 @@ export default function Layout() {
                 </button>
               ) : (
                 <button
-                  className="topbar-icon"
+                  className="topbar-icon glass-lens glass-lens--round"
                   ref={userMenuButtonRef}
                   id="profile-menu-button"
                   onClick={() => {

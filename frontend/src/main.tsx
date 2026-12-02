@@ -14,6 +14,8 @@ import './styles/theme.css';
 import './styles/glass.css';
 // Переключатель вкладок «жидкое стекло» — поверх остальных слоёв.
 import './styles/liquid-switcher.css';
+// Стекллянные линзы с SVG-преломлением — последний слой.
+import './styles/glass-lens.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
