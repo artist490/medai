@@ -5,6 +5,7 @@ import * as api from '../api';
 import { useAuth } from '../auth';
 import { brand } from '../brand';
 import { Icon } from './Icon';
+import { GlassFilterDefs, LiquidSwitcher } from './LiquidSwitcher';
 import type { IconName } from './Icon';
 import type { NotificationItem } from '../types';
 import AvatarDoctor from './AvatarDoctor';
@@ -82,7 +83,7 @@ function NavigationLink({
       aria-current={active ? 'page' : undefined}
       className={`clinic-nav-link${mobile ? ' clinic-nav-link--mobile' : ''}${active ? ' is-active' : ''}`}
     >
-      <span className="relative" aria-hidden="true">
+      <span className="relative lg-switcher__icon" aria-hidden="true">
         <Icon name={item.icon} size={18} />
         {unread > 0 && <span className="clinic-nav-count">{unread > 9 ? '9+' : unread}</span>}
       </span>
@@ -260,6 +261,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col app-shell">
+      <GlassFilterDefs />
       <a href="#main-content" className="skip-link">
         Перейти к основному содержимому
       </a>
@@ -277,10 +279,12 @@ export default function Layout() {
             <span className="text-[14px] font-bold tracking-[-0.01em] text-ink">Спектр</span>
           </NavLink>
 
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Основная навигация">
-            {navItems.map(item => (
-              <NavigationLink key={item.to} item={item} unread={item.badge ? notif.unread : 0} />
-            ))}
+          <nav className="hidden lg:flex items-center" aria-label="Основная навигация">
+            <LiquidSwitcher>
+              {navItems.map(item => (
+                <NavigationLink key={item.to} item={item} unread={item.badge ? notif.unread : 0} />
+              ))}
+            </LiquidSwitcher>
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
@@ -486,10 +490,10 @@ export default function Layout() {
       </footer>
 
       <nav
-        className="clinic-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line"
+        className="clinic-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40"
         aria-label="Основная навигация"
       >
-        <div className="grid grid-cols-5">
+        <LiquidSwitcher className="lg-switcher--mobile">
           {navItems.map(item => (
             <NavigationLink
               key={item.to}
@@ -498,7 +502,7 @@ export default function Layout() {
               unread={item.badge ? notif.unread : 0}
             />
           ))}
-        </div>
+        </LiquidSwitcher>
       </nav>
     </div>
   );

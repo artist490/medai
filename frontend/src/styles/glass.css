@@ -278,7 +278,7 @@ body {
     pointer-events: none;
   }
 
-  .clinic-mobile-nav > div {
+  .clinic-mobile-nav > div:not(.lg-switcher) {
     pointer-events: auto;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
@@ -291,6 +291,11 @@ body {
     box-shadow:
       0 20px 44px -20px rgba(11, 43, 69, 0.55),
       inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  /* Переключатель вкладок в мобильном таб-баре */
+  .clinic-mobile-nav > .lg-switcher {
+    pointer-events: auto;
   }
 
   .clinic-nav-link--mobile {

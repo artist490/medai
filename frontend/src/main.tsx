@@ -12,6 +12,8 @@ import '@fontsource/golos-text/500.css';
 import './styles/theme.css';
 // «Жидкое стекло» — последний слой стилей: он задаёт общий вид поверх темы.
 import './styles/glass.css';
+// Переключатель вкладок «жидкое стекло» — поверх остальных слоёв.
+import './styles/liquid-switcher.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
