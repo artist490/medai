@@ -49,6 +49,18 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS qr_login_requests (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    code_hash    TEXT NOT NULL UNIQUE,            -- sha256 кода из QR (сам код не храним)
+    poll_hash    TEXT NOT NULL UNIQUE,            -- sha256 секрета опроса у компьютера
+    status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'consumed')),
+    user_id      INTEGER REFERENCES users(id) ON DELETE CASCADE,  -- кто подтвердил
+    requester_ip TEXT NOT NULL DEFAULT '',
+    requester_ua TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL,
+    expires_at   TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS measurements (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

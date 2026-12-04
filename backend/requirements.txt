@@ -7,6 +7,8 @@ python-dotenv>=1.0
 # Загрузка документов: UploadFile/Form в routers/documents.py
 python-multipart>=0.0.20
 alembic>=1.13
+# QR-код для входа на компьютер (routers/auth.py, SVG без доп. зависимостей)
+qrcode>=8.2
 SQLAlchemy>=2.0
 # Локальный серверный OCR. Веса скачиваются отдельно после проверки лицензии.
 liteparse==2.21.2

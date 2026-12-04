@@ -1,16 +1,27 @@
 import { FormEvent, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import * as api from '../api'
 import { useAuth } from '../auth'
 import { brand } from '../brand'
 import BrandLockup from '../components/BrandLockup'
+import QrLogin from '../components/QrLogin'
+
+// После входа возвращаем на экран подтверждения QR (RequireAuth передаёт from); иначе на главную.
+function returnPathFrom(state: unknown): string {
+  const from = (state as { from?: { pathname?: string; search?: string } } | null)?.from
+  if (from?.pathname === '/qr-approve') return `${from.pathname}${from.search ?? ''}`
+  return '/'
+}
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<{ message: string; credentials: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [qrMode, setQrMode] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = returnPathFrom(location.state)
   const { user, loading, setUser } = useAuth()
 
   if (loading) {
@@ -20,7 +31,7 @@ export default function Login() {
       </main>
     )
   }
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={returnTo} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -29,7 +40,7 @@ export default function Login() {
     try {
       const user = await api.login(email.trim(), password)
       setUser(user)
-      navigate('/')
+      navigate(returnTo)
     } catch (err) {
       setError({
         message: err instanceof Error ? err.message : 'Ошибка входа',
@@ -55,6 +66,9 @@ export default function Login() {
             <p>Дневник показателей и медкарта клиники.</p>
           </header>
 
+          {qrMode ? (
+            <QrLogin to={returnTo} />
+          ) : (
           <form onSubmit={submit} className="access-form">
             <div className="access-field">
               <label htmlFor="email">Электронная почта</label>
@@ -98,7 +112,17 @@ export default function Login() {
             <button type="submit" className="btn btn-primary access-submit" disabled={busy}>
               {busy ? 'Входим…' : 'Войти'}
             </button>
+            <button type="button" className="btn access-submit" onClick={() => setQrMode(true)}>
+              Войти по QR-коду с телефона
+            </button>
           </form>
+          )}
+
+          {qrMode && (
+            <button type="button" className="btn access-submit" onClick={() => setQrMode(false)}>
+              Войти по паролю
+            </button>
+          )}
 
           <p className="access-switch">
             Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>

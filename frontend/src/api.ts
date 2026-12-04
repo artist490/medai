@@ -107,6 +107,43 @@ export async function logout() {
   setToken(null)
 }
 
+// Вход на компьютер по QR (телефон подтверждает, см. QrLogin.tsx и QrApprove.tsx)
+export interface QrLoginStart {
+  poll_token: string
+  expires_in: number
+  qr_svg: string
+}
+
+export type QrPollResult =
+  | { status: 'pending' | 'expired' }
+  | { status: 'approved'; user: User; token?: string }
+
+export interface QrLoginInfo {
+  device: string
+  ip: string
+  created_at: string
+}
+
+export function qrLoginStart() {
+  return request<QrLoginStart>('/api/auth/qr/start', { method: 'POST' })
+}
+
+export function qrLoginPoll(pollToken: string) {
+  return request<QrPollResult>('/api/auth/qr/poll', {
+    method: 'POST',
+    headers: { 'X-Client-Type': 'web' },
+    body: JSON.stringify({ poll_token: pollToken }),
+  })
+}
+
+export function qrLoginInfo(code: string) {
+  return request<QrLoginInfo>(`/api/auth/qr/info?code=${encodeURIComponent(code)}`)
+}
+
+export async function qrLoginApprove(code: string) {
+  await request('/api/auth/qr/approve', { method: 'POST', body: JSON.stringify({ code }) })
+}
+
 export async function updateProfile(
   patch: Partial<User> & { branch_id?: number | null },
 ): Promise<User> {

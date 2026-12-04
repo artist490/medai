@@ -23,6 +23,14 @@ class LoginIn(BaseModel):
     password: str
 
 
+class QrCodeIn(BaseModel):
+    code: str = Field(min_length=20, max_length=128)
+
+
+class QrPollIn(BaseModel):
+    poll_token: str = Field(min_length=20, max_length=128)
+
+
 class ProfileIn(BaseModel):
     first_name: Optional[str] = Field(default=None, max_length=64)
     last_name: Optional[str] = Field(default=None, max_length=64)

@@ -1,16 +1,19 @@
 """Роутер авторизации и профиля."""
+import hashlib
 import re
 import secrets
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+import qrcode
+import qrcode.image.svg
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from .. import auth
 from ..database import db_session, get_db
-from ..schemas import BranchChangeIn, EmailChangeIn, LoginIn, PasswordChangeIn, ProfileIn, RegisterIn
-from ..security import SESSION_COOKIE, SlidingRateLimiter, clear_auth_cookies, csrf_cookie, session_cookie
+from ..schemas import BranchChangeIn, EmailChangeIn, LoginIn, PasswordChangeIn, ProfileIn, QrCodeIn, QrPollIn, RegisterIn
+from ..security import SESSION_COOKIE, SlidingRateLimiter, clear_auth_cookies, csrf_cookie, public_origin, session_cookie
 from ..services.audit import record
 from ..services.payloads import compose_full_name
 
@@ -191,6 +194,141 @@ def logout(request: Request, response: Response, credentials=Depends(auth.bearer
     for cookie in clear_auth_cookies():
         response.headers.append("set-cookie", cookie)
     return {"ok": True}
+
+
+# Вход на компьютер по QR с телефона (пилот в локальной сети). Код одноразовый, живёт 2 минуты.
+QR_LOGIN_TTL = timedelta(seconds=120)
+_qr_start_limiter = SlidingRateLimiter(30, 15 * 60)
+_qr_approve_limiter = SlidingRateLimiter(30, 15 * 60)
+
+
+def _sha(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _describe_ua(ua: str) -> str:
+    """Короткое описание браузера для экрана подтверждения: «Chrome, Windows»."""
+    low = ua.lower()
+    if "edg/" in low:
+        browser = "Edge"
+    elif "opr/" in low:
+        browser = "Opera"
+    elif "firefox/" in low:
+        browser = "Firefox"
+    elif "chrome/" in low:
+        browser = "Chrome"
+    elif "safari/" in low:
+        browser = "Safari"
+    else:
+        browser = "Неизвестный браузер"
+    if "windows" in low:
+        os_name = "Windows"
+    elif "android" in low:
+        os_name = "Android"
+    elif "iphone" in low or "ipad" in low:
+        os_name = "iOS"
+    elif "mac os" in low:
+        os_name = "macOS"
+    elif "linux" in low:
+        os_name = "Linux"
+    else:
+        os_name = "неизвестная ОС"
+    return f"{browser}, {os_name}"
+
+
+def _pending_qr(db: sqlite3.Connection, code: str) -> Optional[sqlite3.Row]:
+    return db.execute(
+        "SELECT * FROM qr_login_requests WHERE code_hash = ? AND status = 'pending' AND expires_at > ?",
+        (_sha(code), datetime.now(timezone.utc).isoformat()),
+    ).fetchone()
+
+
+@router.post("/qr/start")
+def qr_start(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    """Компьютер на странице входа получает QR-код и секрет опроса (poll_token)."""
+    if not _qr_start_limiter.allow(_ip(request)):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Слишком много запросов QR-кода. Попробуйте позже")
+    code = secrets.token_urlsafe(32)
+    poll_token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    db.execute("DELETE FROM qr_login_requests WHERE expires_at <= ?", (now.isoformat(),))
+    db.execute(
+        """INSERT INTO qr_login_requests
+           (code_hash, poll_hash, requester_ip, requester_ua, created_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (_sha(code), _sha(poll_token), _ip(request), (request.headers.get("user-agent") or "")[:300],
+         now.isoformat(), (now + QR_LOGIN_TTL).isoformat()),
+    )
+    db.commit()
+    url = f"{public_origin(request.scope)}/qr-approve?code={code}"
+    qr_svg = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
+    return {
+        "poll_token": poll_token,
+        "expires_in": int(QR_LOGIN_TTL.total_seconds()),
+        "qr_svg": qr_svg.to_string(encoding="unicode"),
+    }
+
+
+@router.get("/qr/info")
+def qr_info(code: str = Query(min_length=20, max_length=128),
+            user: sqlite3.Row = Depends(auth.get_current_user),
+            db: sqlite3.Connection = Depends(get_db)):
+    """Телефон показывает, что за устройство просит вход, прежде чем подтвердить."""
+    row = _pending_qr(db, code)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Код не найден или истёк. Обновите QR-код на компьютере")
+    return {"device": _describe_ua(row["requester_ua"]), "ip": row["requester_ip"],
+            "created_at": row["created_at"]}
+
+
+@router.post("/qr/approve")
+def qr_approve(data: QrCodeIn, request: Request,
+               user: sqlite3.Row = Depends(auth.get_current_user),
+               db: sqlite3.Connection = Depends(get_db)):
+    """Телефон подтверждает вход: код привязывается к аккаунту телефона."""
+    if not _qr_approve_limiter.allow(f"qr|{user['id']}"):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Слишком много подтверждений. Попробуйте позже")
+    row = _pending_qr(db, data.code)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Код не найден или истёк. Обновите QR-код на компьютере")
+    cur = db.execute(
+        "UPDATE qr_login_requests SET status = 'approved', user_id = ? WHERE id = ? AND status = 'pending'",
+        (user["id"], row["id"]),
+    )
+    if cur.rowcount != 1:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Код уже использован")
+    record(db, "auth.qr_approve", user_id=user["id"], entity="user", entity_id=user["id"],
+           ip=_ip(request), user_agent=request.headers.get("user-agent"))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/qr/poll")
+def qr_poll(data: QrPollIn, request: Request, response: Response,
+            db: sqlite3.Connection = Depends(get_db)):
+    """Компьютер опрашивает статус. После подтверждения забирает сессию ровно один раз."""
+    now = datetime.now(timezone.utc).isoformat()
+    row = db.execute("SELECT * FROM qr_login_requests WHERE poll_hash = ?", (_sha(data.poll_token),)).fetchone()
+    if row is None or row["expires_at"] <= now or row["status"] == "consumed":
+        return {"status": "expired"}
+    if row["status"] == "pending":
+        return {"status": "pending"}
+    # Атомарный переход approved -> consumed: второй опрос сессию не получит.
+    cur = db.execute("UPDATE qr_login_requests SET status = 'consumed' WHERE id = ? AND status = 'approved'",
+                     (row["id"],))
+    if cur.rowcount != 1:
+        return {"status": "expired"}
+    user = db.execute("SELECT * FROM users WHERE id = ? AND disabled = 0", (row["user_id"],)).fetchone()
+    if user is None:
+        db.commit()
+        return {"status": "expired"}
+    token = auth.create_session(db, user["id"])
+    record(db, "auth.qr_login", user_id=user["id"], entity="user", entity_id=user["id"],
+           ip=_ip(request), user_agent=request.headers.get("user-agent"))
+    db.commit()
+    payload = _auth_response(user, _branch_of(db, user["branch_id"]), token, request, response)
+    payload["status"] = "approved"
+    return payload
 
 
 @router.get("/me")

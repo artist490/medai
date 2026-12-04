@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import QrApprove from './pages/QrApprove'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import DoctorPatients from './pages/DoctorPatients'
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="analytics" element={<RequireDoctor><Analytics /></RequireDoctor>} />
         <Route path="patients/:id" element={<RequireDoctor><DoctorPatient /></RequireDoctor>} />
       </Route>
+      <Route path="/qr-approve" element={<RequireAuth><QrApprove /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
